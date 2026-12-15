@@ -1,0 +1,370 @@
+/* ==========================================================================
+   Halaman publik - Dashboard Indikator Pembangunan (tema terang)
+   ========================================================================== */
+
+.public-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(1200px 480px at 12% -8%, rgba(47, 107, 255, 0.12), transparent 60%),
+    radial-gradient(900px 420px at 92% 0%, rgba(14, 165, 233, 0.1), transparent 55%),
+    var(--bg);
+}
+
+/* --------------------------------- Header --------------------------------- */
+
+.public-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.86);
+  border-bottom: 1px solid var(--border);
+}
+
+.public-header-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.public-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.public-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--brand-500), var(--brand-700));
+  box-shadow: 0 8px 18px -8px rgba(29, 78, 216, 0.7);
+}
+
+.public-brand h1 {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.public-brand p {
+  font-size: 13px;
+}
+
+/* ----------------------------------- Nav ---------------------------------- */
+
+.public-nav {
+  position: sticky;
+  top: 77px;
+  z-index: 20;
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+
+.public-nav-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.nav-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.nav-chip:hover {
+  border-color: var(--brand-300);
+  color: var(--brand-700);
+}
+.nav-chip.is-active {
+  background: var(--brand-600);
+  border-color: var(--brand-600);
+  color: #fff;
+  box-shadow: 0 10px 20px -12px rgba(29, 78, 216, 0.9);
+}
+
+/* ---------------------------------- Main ---------------------------------- */
+
+.public-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 26px 24px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.section-head h2 { font-size: 26px; }
+.section-head p { font-size: 13.5px; margin-top: 4px; }
+
+.section-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.segmented button:hover { color: var(--brand-700); }
+.segmented button.is-active {
+  background: var(--surface);
+  color: var(--brand-700);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ------------------------------ Kartu ringkasan ---------------------------- */
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 16px;
+}
+
+.summary-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 18px 16px;
+  overflow: hidden;
+}
+.summary-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--brand-500), #0ea5e9);
+  opacity: 0.85;
+}
+.summary-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-height: 38px;
+  line-height: 1.45;
+}
+.summary-value {
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.summary-unit {
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+.summary-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--brand-600);
+  font-weight: 600;
+}
+
+/* ---------------------------------- Panel --------------------------------- */
+
+.panel { padding: 20px 20px 22px; }
+
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.panel-head h3 { font-size: 17px; }
+.panel-head p { font-size: 13px; margin-top: 3px; }
+
+.panel-head-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--brand-600);
+}
+
+.panel-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.panel-tools .select { width: auto; min-width: 230px; }
+
+.chart-wrap { width: 100%; }
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 300px;
+  color: var(--text-soft);
+}
+
+/* --------------------------------- Tabel ---------------------------------- */
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+}
+
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 12.5px;
+  text-align: left;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.05); }
+.data-table tbody tr:hover { background: var(--brand-50); }
+
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  font-weight: 700;
+}
+.data-table thead .sticky-col { z-index: 3; background: var(--surface-2); }
+
+.th-unit {
+  display: block;
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--text-soft);
+}
+
+.dot-active {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  vertical-align: middle;
+}
+
+/* ------------------------------- Penjelasan -------------------------------- */
+
+.penjelasan-box { border-left: 4px solid var(--brand-500); }
+.penjelasan-text {
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+/* --------------------------------- Footer --------------------------------- */
+
+.public-footer {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* -------------------------------- Responsive ------------------------------- */
+
+@media (max-width: 860px) {
+  .public-header-inner { padding: 14px 16px; flex-wrap: wrap; }
+  .public-brand h1 { font-size: 16px; }
+  .public-nav { top: auto; position: static; }
+  .public-nav-inner { padding: 10px 16px; }
+  .public-main { padding: 18px 16px 32px; }
+  .section-head h2 { font-size: 21px; }
+  .panel-tools .select { min-width: 0; width: 100%; }
+}
