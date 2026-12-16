@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
   Award,
   BarChart3,
+  BookOpen,
   Briefcase,
   CalendarRange,
   Database,
@@ -30,6 +31,9 @@ import {
 } from 'recharts';
 
 import api, { getErrorMessage } from '../api/axios.js';
+import ThemeToggle from '../components/ThemeToggle.jsx';
+import ExportMenu from '../components/ExportMenu.jsx';
+import { buildDataset } from '../utils/exportLaporan.js';
 import './public.css';
 
 const ICONS = {
@@ -81,6 +85,12 @@ export default function Dashboard() {
   const [selectedSubId, setSelectedSubId] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
 
+  /* Filter rentang tahun (berlaku untuk kartu ringkasan, grafik, tabel, dan export) */
+  const [tahunDari, setTahunDari] = useState('');
+  const [tahunSampai, setTahunSampai] = useState('');
+
+  const chartRef = useRef(null);
+
   /* --------------------------- Muat daftar kategori -------------------------- */
   useEffect(() => {
     let aktif = true;
@@ -108,6 +118,8 @@ export default function Dashboard() {
     setLoadingDetail(true);
     setDetailError('');
     setTriwulan('Tahunan');
+    setTahunDari('');
+    setTahunSampai('');
 
     (async () => {
       try {
@@ -138,6 +150,17 @@ export default function Dashboard() {
     [detail]
   );
 
+  /* Tahun setelah filter rentang aktif */
+  const yearsView = useMemo(() => {
+    const dari = tahunDari === '' ? null : Number(tahunDari);
+    const sampai = tahunSampai === '' ? null : Number(tahunSampai);
+    return years.filter((tahun) => {
+      if (dari !== null && tahun.tahun < dari) return false;
+      if (sampai !== null && tahun.tahun > sampai) return false;
+      return true;
+    });
+  }, [years, tahunDari, tahunSampai]);
+
   const subIndikator = useMemo(() => detail?.subIndikator || [], [detail]);
 
   /* Peta nilai: `${subIndikatorId}:${tahunId}` -> nilai */
@@ -150,35 +173,54 @@ export default function Dashboard() {
     return map;
   }, [detail, activeTriwulan]);
 
-  /* Tahun terbaru yang memiliki data */
+  /* Tahun terbaru (dalam rentang filter) yang memiliki data */
   const tahunTerbaru = useMemo(() => {
     if (!detail) return null;
     const active = detail.tahunAktif;
-    if (active && subIndikator.some((s) => nilaiMap.has(`${s.id}:${active.id}`))) {
+    if (
+      active &&
+      yearsView.some((tahun) => tahun.id === active.id) &&
+      subIndikator.some((s) => nilaiMap.has(`${s.id}:${active.id}`))
+    ) {
       return active;
     }
-    for (let i = years.length - 1; i >= 0; i -= 1) {
-      if (subIndikator.some((s) => nilaiMap.has(`${s.id}:${years[i].id}`))) return years[i];
+    for (let i = yearsView.length - 1; i >= 0; i -= 1) {
+      if (subIndikator.some((s) => nilaiMap.has(`${s.id}:${yearsView[i].id}`))) return yearsView[i];
     }
-    return years[years.length - 1] || null;
-  }, [detail, years, subIndikator, nilaiMap]);
+    return yearsView[yearsView.length - 1] || null;
+  }, [detail, yearsView, subIndikator, nilaiMap]);
 
   const selectedSub = subIndikator.find((s) => s.id === selectedSubId) || subIndikator[0] || null;
 
   const chartData = useMemo(() => {
     if (!selectedSub) return [];
-    return years.map((y) => {
+    return yearsView.map((y) => {
       const raw = nilaiMap.get(`${selectedSub.id}:${y.id}`);
       return {
         tahun: String(y.tahun),
         nilai: raw === undefined || raw === null ? null : Number(raw),
       };
     });
-  }, [years, selectedSub, nilaiMap]);
+  }, [yearsView, selectedSub, nilaiMap]);
 
   const punyaData = useMemo(
-    () => subIndikator.some((s) => years.some((y) => nilaiMap.has(`${s.id}:${y.id}`))),
-    [subIndikator, years, nilaiMap]
+    () => subIndikator.some((s) => yearsView.some((y) => nilaiMap.has(`${s.id}:${y.id}`))),
+    [subIndikator, yearsView, nilaiMap]
+  );
+
+  /* Dataset siap-ekspor - memakai filter aktif (rentang tahun & triwulan) */
+  const exportDataset = useMemo(
+    () =>
+      detail
+        ? buildDataset({
+            kategori: detail.kategori,
+            subIndikator,
+            years: yearsView,
+            nilaiMap,
+            triwulan: activeTriwulan,
+          })
+        : null,
+    [detail, subIndikator, yearsView, nilaiMap, activeTriwulan]
   );
 
   const maxNilai = useMemo(() => {
@@ -213,10 +255,17 @@ export default function Dashboard() {
               </p>
             </div>
           </div>
-          <Link className="btn btn-ghost" to="/login">
-            <Lock size={16} />
-            Login Admin
-          </Link>
+          <div className="public-header-actions">
+            <Link className="btn btn-ghost" to="/panduan">
+              <BookOpen size={16} />
+              Panduan Indikator
+            </Link>
+            <ThemeToggle />
+            <Link className="btn btn-ghost" to="/login">
+              <Lock size={16} />
+              Login Admin
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -285,6 +334,40 @@ export default function Dashboard() {
                       ))}
                     </div>
                   )}
+
+                  {years.length > 0 && (
+                    <div className="year-filter">
+                      <CalendarRange size={14} />
+                      <select
+                        className="select"
+                        value={tahunDari}
+                        onChange={(event) => setTahunDari(event.target.value)}
+                        aria-label="Filter tahun awal"
+                      >
+                        <option value="">Awal</option>
+                        {years.map((tahun) => (
+                          <option key={tahun.id} value={tahun.tahun}>
+                            {tahun.tahun}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="year-filter-sep">–</span>
+                      <select
+                        className="select"
+                        value={tahunSampai}
+                        onChange={(event) => setTahunSampai(event.target.value)}
+                        aria-label="Filter tahun akhir"
+                      >
+                        <option value="">Akhir</option>
+                        {years.map((tahun) => (
+                          <option key={tahun.id} value={tahun.tahun}>
+                            {tahun.tahun}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
@@ -294,6 +377,14 @@ export default function Dashboard() {
                     <RefreshCw size={15} />
                     Muat ulang
                   </button>
+
+                  {exportDataset && (
+                    <ExportMenu
+                      dataset={exportDataset}
+                      chartRef={chartRef}
+                      disabled={!punyaData}
+                    />
+                  )}
                 </div>
               </section>
 
@@ -326,7 +417,7 @@ export default function Dashboard() {
 
               {/* Grafik interaktif */}
               {subIndikator.length > 0 && (
-                <section className="card panel">
+                <section className="card panel" ref={chartRef}>
                   <div className="panel-head">
                     <div>
                       <h3>Grafik Perkembangan</h3>
@@ -441,7 +532,7 @@ export default function Dashboard() {
                         </tr>
                       </thead>
                       <tbody>
-                        {years
+                        {yearsView
                           .slice()
                           .reverse()
                           .map((y) => (

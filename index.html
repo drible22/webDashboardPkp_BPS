@@ -6,6 +6,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Dashboard Indikator Pembangunan Daerah - data indikator ekonomi, sosial, dan kependudukan." />
     <title>Dashboard Indikator Pembangunan</title>
+    <script>
+      /* Terapkan tema lebih awal (sebelum render) agar tidak terjadi flicker. */
+      (function () {
+        try {
+          var stored = localStorage.getItem('pkp_theme');
+          var theme = stored === 'dark' || stored === 'light' ? stored : 'light';
+          var root = document.documentElement;
+          root.classList.toggle('theme-dark', theme === 'dark');
+          root.dataset.theme = theme;
+          root.style.colorScheme = theme;
+        } catch (error) {
+          /* localStorage tidak tersedia - gunakan tema terang bawaan. */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

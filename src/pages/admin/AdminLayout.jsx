@@ -4,6 +4,7 @@ import {
   Activity,
   Award,
   BarChart3,
+  BookOpen,
   Briefcase,
   CalendarDays,
   CalendarRange,
@@ -24,6 +25,7 @@ import {
 
 import api, { getErrorMessage } from '../../api/axios.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import ThemeToggle from '../../components/ThemeToggle.jsx';
 import './admin.css';
 
 const ICONS = {
@@ -39,6 +41,7 @@ const ICONS = {
 };
 
 const MENU_PENGATURAN = [
+  { to: '/admin/panduan', label: 'Edit Penjelasan Indikator', icon: BookOpen },
   { to: '/admin/penjelasan', label: 'Edit Penjelasan', icon: Info },
   { to: '/admin/tahun', label: 'Kelola Tahun', icon: CalendarDays },
   { to: '/admin/import', label: 'Import CSV', icon: FileSpreadsheet },
@@ -75,7 +78,7 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="theme-dark admin-shell">
+    <div className="admin-shell">
       <button
         type="button"
         className="admin-mobile-toggle"
@@ -102,6 +105,7 @@ export default function AdminLayout() {
             <strong>{user?.username || 'admin'}</strong>
             <span className="badge badge-muted">{user?.role || 'admin'}</span>
           </div>
+          <ThemeToggle />
           <button type="button" className="btn btn-ghost btn-icon" onClick={handleLogout} title="Keluar">
             <LogOut size={16} />
           </button>

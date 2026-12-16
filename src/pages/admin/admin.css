@@ -1,21 +1,16 @@
 /* ==========================================================================
-   Panel Admin (tema gelap) + halaman Login
+   Panel Admin + halaman Login
+   Tema (terang/gelap) dikendalikan global oleh class `theme-dark` pada <html>.
    ========================================================================== */
-
-.theme-dark {
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-}
 
 .theme-dark ::placeholder { color: var(--text-soft); opacity: 0.75; }
 
 /* Penyesuaian komponen agar serasi di tema gelap */
-.theme-dark .badge { background: rgba(47, 107, 255, 0.16); color: #9dc0ff; }
+.theme-dark .badge { background: rgba(47, 107, 255, 0.16); color: var(--accent); }
 .theme-dark .badge-muted { background: rgba(148, 163, 184, 0.16); color: var(--text-muted); }
 .theme-dark .badge-success { background: var(--success-bg); color: var(--success); }
-.theme-dark .alert-info { background: rgba(47, 107, 255, 0.12); color: #9dc0ff; border-color: rgba(47, 107, 255, 0.3); }
-.theme-dark .alert-danger { background: rgba(248, 113, 113, 0.12); color: #fca5a5; border-color: rgba(248, 113, 113, 0.3); }
+.theme-dark .alert-info { background: rgba(47, 107, 255, 0.12); color: var(--accent); border-color: rgba(47, 107, 255, 0.3); }
+.theme-dark .alert-danger { background: rgba(248, 113, 113, 0.12); color: var(--danger-soft); border-color: rgba(248, 113, 113, 0.3); }
 .theme-dark .alert-success { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
 .theme-dark .alert-warning { background: rgba(251, 191, 36, 0.12); color: #fcd34d; border-color: rgba(251, 191, 36, 0.3); }
 .theme-dark code {
@@ -24,7 +19,7 @@
   padding: 2px 6px;
   border-radius: 5px;
   background: rgba(148, 163, 184, 0.16);
-  color: #9dc0ff;
+  color: var(--accent);
 }
 
 /* --------------------------------- Login ---------------------------------- */
@@ -32,6 +27,7 @@
 .login-shell {
   display: grid;
   place-items: center;
+  min-height: 100vh;
   padding: 24px;
   background:
     radial-gradient(800px 420px at 20% -10%, rgba(47, 107, 255, 0.22), transparent 60%),
@@ -78,7 +74,9 @@
 .login-submit { width: 100%; padding: 11px; font-size: 15px; }
 .login-foot {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 10px;
   padding-top: 6px;
   border-top: 1px solid var(--border);
   margin-top: 6px;
@@ -178,7 +176,7 @@
 .sidebar-link:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .sidebar-link.is-active {
   background: rgba(47, 107, 255, 0.16);
-  color: #9dc0ff;
+  color: var(--accent);
   font-weight: 600;
   box-shadow: inset 3px 0 0 var(--brand-500);
 }
@@ -194,7 +192,7 @@
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
-.sidebar-link.logout { color: #fca5a5; }
+.sidebar-link.logout { color: var(--danger-soft); }
 .sidebar-link.logout:hover { background: rgba(248, 113, 113, 0.12); color: #f87171; }
 
 .admin-content {
@@ -332,7 +330,7 @@
 .editor-toolbar.tone-dirty { border-left: 3px solid var(--warning); }
 .editor-toolbar.tone-dirty .editor-status { color: var(--warning); }
 .editor-toolbar.tone-saving { border-left: 3px solid var(--brand-400); }
-.editor-toolbar.tone-saving .editor-status { color: #9dc0ff; }
+.editor-toolbar.tone-saving .editor-status { color: var(--accent); }
 .editor-toolbar.tone-saved { border-left: 3px solid var(--success); }
 .editor-toolbar.tone-saved .editor-status { color: var(--success); }
 .editor-toolbar.tone-error { border-left: 3px solid var(--danger); }
@@ -341,9 +339,6 @@
 .spin { animation: spin 0.8s linear infinite; }
 
 .tab-segmented { align-self: flex-start; }
-.theme-dark .segmented { background: var(--surface-2); }
-.theme-dark .segmented button:hover { color: #9dc0ff; }
-.theme-dark .segmented button.is-active { background: rgba(47, 107, 255, 0.2); color: #bcd4ff; }
 
 /* ------------------------------- Tabel matriks ---------------------------- */
 
@@ -369,7 +364,7 @@
   padding: 10px 12px;
   text-align: left;
   vertical-align: bottom;
-  background: #16233a;
+  background: var(--matrix-head-bg);
   border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
   color: var(--text-muted);
@@ -393,7 +388,7 @@
   left: 0;
   z-index: 4;
   min-width: 108px;
-  background: #16233a !important;
+  background: var(--matrix-head-bg) !important;
 }
 
 .matrix-row-head {
@@ -511,10 +506,160 @@
   height: 46px;
   border-radius: 12px;
   flex-shrink: 0;
-  color: #9dc0ff;
+  color: var(--accent);
   background: rgba(47, 107, 255, 0.16);
 }
 .backup-hero p { font-size: 13.5px; margin-top: 4px; }
+
+/* --------------------- Sub-tab kategori (bisa membungkus) ------------------ */
+
+.wrap-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.wrap-segmented button { white-space: nowrap; }
+
+/* ------------------------ Daftar panduan (accordion) ---------------------- */
+
+.panduan-list-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.panduan-list-head h3 { font-size: 17px; }
+.panduan-list-head p { font-size: 13px; margin-top: 3px; }
+
+.panduan-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panduan-item { overflow: hidden; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.panduan-item.is-pending { border-color: var(--warning); }
+.panduan-item.is-open { box-shadow: var(--shadow); }
+
+.panduan-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+}
+
+.panduan-item-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 13px 16px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.panduan-item-toggle:hover { background: var(--surface-2); }
+
+.panduan-item-num {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.panduan-item-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.panduan-item-title strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panduan-item-title .muted {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panduan-item-chevron {
+  flex-shrink: 0;
+  color: var(--text-soft);
+  transition: transform 0.2s ease;
+}
+.panduan-item-chevron.is-open { transform: rotate(180deg); }
+
+.btn-icon-danger { color: var(--danger-soft); }
+.btn-icon-danger:hover { background: var(--danger-bg); color: var(--danger); }
+
+.panduan-item-body {
+  padding: 4px 16px 18px;
+  border-top: 1px solid var(--border);
+}
+.panduan-item-body > .field:first-child { margin-top: 14px; }
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.req { color: var(--danger); font-weight: 700; }
+
+.textarea-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* ---------------------------------- Toast --------------------------------- */
+
+.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  animation: toast-in 0.18s ease-out;
+}
+.toast-success { border-color: rgba(16, 185, 129, 0.5); }
+.toast-success svg { color: var(--success); }
+.toast-error { border-color: rgba(248, 113, 113, 0.5); }
+.toast-error svg { color: var(--danger); }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 /* -------------------------------- Responsive ------------------------------ */
 
@@ -538,4 +683,7 @@
   .checkbox { padding-bottom: 0; }
   .admin-card-actions { justify-content: stretch; }
   .admin-card-actions .btn { flex: 1; }
+  .form-grid-2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .panduan-list-head .btn { width: 100%; justify-content: center; }
+  .toast { left: 16px; right: 16px; bottom: 16px; max-width: none; }
 }

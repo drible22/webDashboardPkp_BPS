@@ -22,6 +22,7 @@ USE `db_indikator_pembangunan`;
 DROP TABLE IF EXISTS `audit_logs`;
 DROP TABLE IF EXISTS `nilai_indikator`;
 DROP TABLE IF EXISTS `sub_indikator`;
+DROP TABLE IF EXISTS `indicator_guides`;
 DROP TABLE IF EXISTS `tahun_data`;
 DROP TABLE IF EXISTS `kategori_indikator`;
 DROP TABLE IF EXISTS `users`;
@@ -34,6 +35,7 @@ CREATE TABLE `users` (
   `username`   VARCHAR(50)  NOT NULL,
   `password`   VARCHAR(255) NOT NULL COMMENT 'Hash bcrypt (salt 12)',
   `role`       ENUM('admin','editor') NOT NULL DEFAULT 'admin',
+  `theme_preference` ENUM('light','dark') NOT NULL DEFAULT 'light',
   `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_users_username` (`username`)
@@ -66,6 +68,25 @@ CREATE TABLE `sub_indikator` (
   KEY `idx_sub_kategori` (`kategori_id`),
   CONSTRAINT `fk_sub_kategori` FOREIGN KEY (`kategori_id`)
     REFERENCES `kategori_indikator` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Tabel: indicator_guides  (panduan/penjelasan mendetail per indikator)
+-- ---------------------------------------------------------------------------
+CREATE TABLE `indicator_guides` (
+  `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `category`     VARCHAR(100) NOT NULL COMMENT 'Slug kategori (relasi ke kategori_indikator.slug)',
+  `name`         VARCHAR(200) NOT NULL,
+  `abbreviation` VARCHAR(50)  NULL,
+  `unit`         VARCHAR(50)  NULL,
+  `description`  TEXT         NULL,
+  `formula`      VARCHAR(500) NULL,
+  `source`       VARCHAR(255) NULL,
+  `urutan`       INT          NOT NULL DEFAULT 0 COMMENT 'Urutan tampil',
+  `created_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_guides_category` (`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------
@@ -322,6 +343,78 @@ JOIN (
   SELECT 2026, 'Q1', 6690000.00
 ) v ON v.tahun = t.`tahun`
 WHERE s.`kategori_id` = 9 AND s.`urutan` = 1;
+
+-- --- indicator_guides: contoh panduan indikator lintas kategori ------------
+INSERT INTO `indicator_guides`
+  (`category`, `name`, `abbreviation`, `unit`, `description`, `formula`, `source`, `urutan`) VALUES
+('ekonomi-pdrb', 'Produk Domestik Regional Bruto Atas Dasar Harga Konstan', 'PDRB ADHK', 'Milyar Rp',
+  'Nilai tambah bruto seluruh barang dan jasa yang dihasilkan wilayah pada periode tertentu yang dinilai menggunakan harga tahun dasar 2010, sehingga menggambarkan pertumbuhan riil ekonomi tanpa pengaruh perubahan harga.',
+  'PDRB ADHK = Σ (Output sektor × Harga tahun dasar 2010)',
+  'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 1),
+('ekonomi-pdrb', 'Produk Domestik Regional Bruto Atas Dasar Harga Berlaku', 'PDRB ADHB', 'Milyar Rp',
+  'Nilai tambah bruto seluruh barang dan jasa yang dihasilkan wilayah yang dinilai berdasarkan harga yang berlaku pada tahun berjalan, mencerminkan nilai nominal perekonomian daerah.',
+  'PDRB ADHB = Σ Nilai Tambah Bruto sektor (harga berlaku)',
+  'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 2),
+('ekonomi-pdrb', 'Laju Pertumbuhan Ekonomi', 'LPE', '%',
+  'Persentase perubahan PDRB atas dasar harga konstan dibandingkan tahun sebelumnya, menunjukkan seberapa cepat perekonomian daerah tumbuh.',
+  'LPE = ((PDRB ADHK t − PDRB ADHK t-1) / PDRB ADHK t-1) × 100',
+  'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 3),
+('ekonomi-pdrb', 'PDRB Per Kapita', 'PDRB/Kapita', 'Ribu Rp',
+  'Nilai PDRB dibagi jumlah penduduk pertengahan tahun, menggambarkan rata-rata output ekonomi yang dihasilkan per orang penduduk.',
+  'PDRB per Kapita = PDRB ADHB / Jumlah Penduduk Pertengahan Tahun',
+  'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 4),
+('pendidikan', 'Angka Melek Huruf', 'AMH', '%',
+  'Persentase penduduk usia 15 tahun ke atas yang mampu membaca dan menulis huruf latin, sebagai gambaran dasar capaian pendidikan.',
+  'AMH = (Penduduk usia 15+ yang melek huruf / Penduduk usia 15+) × 100',
+  'BPS Kota Pangkal Pinang - Statistik Pendidikan', 1),
+('pendidikan', 'Rata-rata Lama Sekolah', 'RLS', 'Tahun',
+  'Rata-rata jumlah tahun yang dihabiskan penduduk usia 25 tahun ke atas untuk menempuh pendidikan formal.',
+  'RLS = Σ (Lama sekolah penduduk usia 25+) / Jumlah penduduk usia 25+',
+  'BPS Kota Pangkal Pinang - Statistik Pendidikan', 2),
+('pendidikan', 'Harapan Lama Sekolah', 'HLS', 'Tahun',
+  'Lamanya pendidikan formal yang diharapkan akan dirasakan anak berusia 7 tahun ke depan, mencerminkan akses terhadap pendidikan.',
+  'HLS = Σ (Angka Partisipasi Sekolah × 1 tahun)',
+  'BPS Kota Pangkal Pinang - Statistik Pendidikan', 3),
+('demografi', 'Jumlah Penduduk', 'JP', 'Jiwa',
+  'Total penduduk yang berdomisili di wilayah pada periode pertengahan tahun berdasarkan proyeksi atau hasil sensus.',
+  'Jumlah Penduduk = Penduduk laki-laki + Penduduk perempuan',
+  'BPS Kota Pangkal Pinang - Proyeksi Penduduk', 1),
+('demografi', 'Laju Pertumbuhan Penduduk', 'LPP', '%',
+  'Persentase perubahan jumlah penduduk dibandingkan tahun sebelumnya, menggambarkan dinamika kependudukan wilayah.',
+  'LPP = ((Penduduk t − Penduduk t-1) / Penduduk t-1) × 100',
+  'BPS Kota Pangkal Pinang - Proyeksi Penduduk', 2),
+('ketenagakerjaan', 'Tingkat Pengangguran Terbuka', 'TPT', '%',
+  'Persentase jumlah pengangguran terhadap total angkatan kerja, menunjukkan besarnya tenaga kerja yang belum terserap pasar kerja.',
+  'TPT = (Pengangguran / Angkatan Kerja) × 100',
+  'BPS Kota Pangkal Pinang - Sakernas', 1),
+('ketenagakerjaan', 'Tingkat Partisipasi Angkatan Kerja', 'TPAK', '%',
+  'Persentase penduduk usia kerja yang termasuk angkatan kerja (bekerja maupun mencari kerja) terhadap total penduduk usia kerja.',
+  'TPAK = (Angkatan Kerja / Penduduk Usia Kerja) × 100',
+  'BPS Kota Pangkal Pinang - Sakernas', 2),
+('kemiskinan-sosial', 'Persentase Penduduk Miskin', 'P0', '%',
+  'Persentase penduduk yang berada di bawah garis kemiskinan terhadap total penduduk, mengukur luasnya kemiskinan.',
+  'P0 = (Jumlah Penduduk Miskin / Jumlah Penduduk) × 100',
+  'BPS Kota Pangkal Pinang - Data Kemiskinan', 1),
+('kemiskinan-sosial', 'Indeks Kedalaman Kemiskinan', 'P1', 'Indeks',
+  'Ukuran rata-rata kesenjangan pengeluaran penduduk miskin terhadap garis kemiskinan, menunjukkan kedalaman kemiskinan.',
+  'P1 = (1/n) × Σ ((z − yi) / z) untuk yi < z',
+  'BPS Kota Pangkal Pinang - Data Kemiskinan', 2),
+('distribusi-pdrb', 'Kontribusi Sektor Pertanian', 'Share Pertanian', '%',
+  'Persentase kontribusi sektor pertanian terhadap total PDRB, menggambarkan peran sektor dalam struktur ekonomi daerah.',
+  'Kontribusi = (PDRB Pertanian / PDRB Total) × 100',
+  'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 1),
+('ipm-dimensi', 'Indeks Pembangunan Manusia', 'IPM', 'Indeks',
+  'Indeks komposit yang mengukur capaian pembangunan manusia berbasis tiga dimensi: kesehatan, pendidikan, dan standar hidup layak.',
+  'IPM = (I_Kesehatan × I_Pendidikan × I_Pengeluaran)^(1/3)',
+  'BPS Kota Pangkal Pinang - Publikasi IPM', 1),
+('ipm-dimensi', 'Umur Harapan Hidup', 'UHH', 'Tahun',
+  'Rata-rata perkiraan lama hidup yang akan dijalani seseorang sejak lahir, mencerminkan derajat kesehatan masyarakat.',
+  'UHH = Σ (Peluang hidup pada tiap usia)',
+  'BPS Kota Pangkal Pinang - Publikasi IPM', 2),
+('laju-sektoral', 'Laju Pertumbuhan Sektor Pertanian', 'LP Pertanian', '%',
+  'Pertumbuhan nilai tambah sektor pertanian atas dasar harga konstan dibandingkan tahun sebelumnya.',
+  'LP Sektor = ((NTB Sektor t − NTB Sektor t-1) / NTB Sektor t-1) × 100',
+  'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 1);
 
 -- ============================================================================
 --  Selesai. Login default: admin / Admin@2026!

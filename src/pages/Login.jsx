@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, BarChart3, LogIn, Lock, ShieldCheck, User } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import { getErrorMessage } from '../api/axios.js';
 import './admin/admin.css';
 
@@ -36,7 +37,7 @@ export default function Login() {
   }
 
   return (
-    <div className="theme-dark login-shell">
+    <div className="login-shell">
       <div className="login-card card">
         <div className="login-head">
           <span className="login-mark">
@@ -112,6 +113,7 @@ export default function Login() {
             <ArrowLeft size={15} />
             Kembali ke Dashboard Publik
           </Link>
+          <ThemeToggle />
         </div>
       </div>
     </div>

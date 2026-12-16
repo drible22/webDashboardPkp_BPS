@@ -12,6 +12,8 @@ import tahunRoutes from './routes/tahun.js';
 import importCsvRoutes from './routes/importCsv.js';
 import backupRoutes from './routes/backup.js';
 import userRoutes from './routes/users.js';
+import preferenceRoutes from './routes/preferences.js';
+import panduanRoutes from './routes/panduan.js';
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
@@ -100,6 +102,8 @@ app.use('/api', tahunRoutes);
 app.use('/api', importCsvRoutes);
 app.use('/api', backupRoutes);
 app.use('/api', userRoutes);
+app.use('/api', preferenceRoutes);
+app.use('/api', panduanRoutes);
 
 // ---------------------------------------------------------------------------
 // 6. Handler 404 & error terpusat
