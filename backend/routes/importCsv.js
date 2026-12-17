@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import ExcelJS from 'exceljs';
 
 import pool from '../config/db.js';
 import { verifyToken } from '../middleware/auth.js';
@@ -13,14 +14,15 @@ const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
 const MAX_ROWS = 5000;
 const TRIWULAN = ['Tahunan', 'Q1', 'Q2', 'Q3', 'Q4'];
 const REQUIRED_COLUMNS = ['kategori_slug', 'nama_indikator', 'tahun', 'nilai'];
+const ALLOWED_EXT = /\.(csv|xlsx)$/i;
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_SIZE, files: 1 },
   fileFilter(_req, file, cb) {
-    // Hanya izinkan ekstensi .csv (validasi tipe file sebelum diproses).
-    if (!/\.csv$/i.test(file.originalname)) {
-      cb(new Error('ONLY_CSV'));
+    // Hanya izinkan ekstensi .csv atau .xlsx (validasi sebelum diproses).
+    if (!ALLOWED_EXT.test(file.originalname)) {
+      cb(new Error('ONLY_ALLOWED_EXT'));
       return;
     }
     cb(null, true);
@@ -28,36 +30,90 @@ const upload = multer({
 });
 
 /** Wrapper multer agar error (ukuran/tipe file) dikembalikan sebagai JSON. */
-function uploadSingleCsv(req, res, next) {
+function uploadSingleFile(req, res, next) {
   upload.single('file')(req, res, (err) => {
     if (!err) return next();
     if (err.code === 'LIMIT_FILE_SIZE') {
       return res.status(413).json({ message: 'Ukuran file melebihi batas maksimal 2MB.' });
     }
-    if (err.message === 'ONLY_CSV') {
-      return res.status(400).json({ message: 'Tipe file tidak diizinkan. Hanya file .csv yang diterima.' });
+    if (err.message === 'ONLY_ALLOWED_EXT') {
+      return res.status(400).json({ message: 'Tipe file tidak diizinkan. Hanya file .csv atau .xlsx yang diterima.' });
     }
     return res.status(400).json({ message: 'Gagal memproses unggahan file.' });
   });
 }
 
+/** Normalisasi nilai sel Excel (teks rumit, tanggal, angka) menjadi string. */
+function normalizeCell(value) {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'object') {
+    if (typeof value.text === 'string') return value.text;
+    if (value.result !== undefined) return String(value.result);
+    if (Array.isArray(value.richText)) return value.richText.map((t) => t.text).join('');
+    return '';
+  }
+  return String(value);
+}
+
+/** Ubah worksheet pertama file .xlsx menjadi { headers, records } (mirip csvToObjects). */
+async function xlsxToObjects(buffer) {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheet = workbook.worksheets[0];
+  if (!sheet) return { headers: [], records: [] };
+
+  const rows = [];
+  sheet.eachRow({ includeEmpty: false }, (row) => {
+    const cells = [];
+    for (let c = 1; c <= sheet.columnCount; c += 1) {
+      cells.push(normalizeCell(row.getCell(c).value));
+    }
+    rows.push(cells);
+  });
+
+  if (rows.length === 0) return { headers: [], records: [] };
+
+  const headers = rows[0].map((h) => String(h).trim().toLowerCase());
+  const records = rows.slice(1).map((cells) => {
+    const obj = {};
+    headers.forEach((header, index) => {
+      obj[header] = (cells[index] ?? '').toString().trim();
+    });
+    return obj;
+  });
+
+  return { headers, records };
+}
+
 /**
  * POST /api/import-csv  (PROTECTED JWT)
- * Import nilai indikator dari file CSV (maks 2MB, .csv).
+ * Import nilai indikator dari file CSV atau XLSX (maks 2MB).
  *
  * Format kolom (baris pertama = header):
  *   kategori_slug, nama_indikator, tahun, nilai, triwulan?, satuan?, deskripsi_singkat?
  */
-router.post('/import-csv', verifyToken, uploadSingleCsv, async (req, res) => {
+router.post('/import-csv', verifyToken, uploadSingleFile, async (req, res) => {
   if (!req.file || !req.file.buffer) {
-    return res.status(400).json({ message: 'File CSV wajib diunggah (field name: "file").' });
+    return res.status(400).json({ message: 'File (CSV/XLSX) wajib diunggah (field name: "file").' });
   }
 
-  const text = req.file.buffer.toString('utf8').replace(/^\uFEFF/, '');
-  const { headers, records } = csvToObjects(text);
+  let headers;
+  let records;
+  try {
+    if (/\.xlsx$/i.test(req.file.originalname)) {
+      ({ headers, records } = await xlsxToObjects(req.file.buffer));
+    } else {
+      const text = req.file.buffer.toString('utf8').replace(/^\uFEFF/, '');
+      ({ headers, records } = csvToObjects(text));
+    }
+  } catch (parseError) {
+    console.error('[import] parse error:', parseError.message);
+    return res.status(400).json({ message: 'Gagal membaca berkas. Pastikan format CSV/XLSX sesuai.' });
+  }
 
   if (headers.length === 0 || records.length === 0) {
-    return res.status(400).json({ message: 'File CSV kosong atau tidak memiliki data.' });
+    return res.status(400).json({ message: 'Berkas kosong atau tidak memiliki data.' });
   }
 
   const missing = REQUIRED_COLUMNS.filter((col) => !headers.includes(col));
@@ -152,7 +208,7 @@ router.post('/import-csv', verifyToken, uploadSingleCsv, async (req, res) => {
           const num = Number(rawNilai);
           if (!Number.isFinite(num)) throw new Error(`nilai "${rawNilai}" bukan angka`);
           if (Math.abs(num) >= 1e13) throw new Error('nilai melebihi batas maksimum 15 digit');
-          nilai = Number(num.toFixed(2));
+          nilai = Number(num.toFixed(4));
         }
 
         await connection.execute(
@@ -171,7 +227,7 @@ router.post('/import-csv', verifyToken, uploadSingleCsv, async (req, res) => {
   } catch (error) {
     await connection.rollback();
     console.error('[import-csv] error:', error.message);
-    return res.status(500).json({ message: 'Gagal memproses import CSV.' });
+    return res.status(500).json({ message: 'Gagal memproses import.' });
   } finally {
     connection.release();
   }
@@ -179,7 +235,7 @@ router.post('/import-csv', verifyToken, uploadSingleCsv, async (req, res) => {
   await recordAudit({
     userId: req.user.id,
     aksi: 'IMPORT_CSV',
-    detail: `Import CSV "${req.file.originalname}" - berhasil: ${berhasil}, gagal: ${errors.length}`,
+    detail: `Import data "${req.file.originalname}" - berhasil: ${berhasil}, gagal: ${errors.length}`,
     ip,
   });
 

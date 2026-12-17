@@ -2,12 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   CloudUpload,
+  Filter,
   Info,
   Loader2,
+  Pencil,
+  Plus,
   RefreshCw,
   Save,
+  Settings2,
+  Trash2,
 } from 'lucide-react';
 
 import api, { getErrorMessage } from '../../api/axios.js';
@@ -21,8 +28,12 @@ const TRIWULAN_TABS = [
   { value: 'Q4', label: 'Q4' },
 ];
 
-// Pola input angka: opsional minus, opsional maks 2 angka desimal (titik/koma).
-const INPUT_PATTERN = /^-?\d*([.,]\d{0,2})?$/;
+// Pola input angka: opsional minus, opsional maks 4 angka desimal (titik/koma).
+const INPUT_PATTERN = /^-?\d*([.,]\d{0,4})?$/;
+// Toleransi pembandingan total Distribusi PDRB terhadap 100%.
+const TOTAL_TOLERANCE = 0.005;
+
+const EMPTY_FORM = { id: null, nama_indikator: '', satuan: '', deskripsi_singkat: '', urutan: '' };
 
 function keyOf(subId, tahunId) {
   return `${subId}:${tahunId}`;
@@ -33,6 +44,12 @@ function formatJam(date) {
   return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
+function angkaDari(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const num = Number(String(raw).replace(',', '.'));
+  return Number.isFinite(num) ? num : null;
+}
+
 export default function IndikatorEditor() {
   const { slug } = useParams();
 
@@ -40,6 +57,7 @@ export default function IndikatorEditor() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [triwulan, setTriwulan] = useState('Tahunan');
+  const [yearFilter, setYearFilter] = useState('all');
 
   const [values, setValues] = useState({});
   const [status, setStatus] = useState('idle'); // idle | dirty | saving | saved | error
@@ -47,6 +65,13 @@ export default function IndikatorEditor() {
   const [pendingKeys, setPendingKeys] = useState(() => new Set());
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [saveError, setSaveError] = useState('');
+
+  // Panel kelola daftar indikator (CRUD sub_indikator).
+  const [showManage, setShowManage] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [savingSub, setSavingSub] = useState(false);
+  const [subError, setSubError] = useState('');
+  const [subNotice, setSubNotice] = useState('');
 
   const pendingRef = useRef(new Map());
   const timerRef = useRef(new Map());
@@ -58,6 +83,7 @@ export default function IndikatorEditor() {
   }, []);
 
   const isTriwulanan = detail?.kategori?.slug === 'pdrb-triwulanan';
+  const isDistribusi = detail?.kategori?.slug === 'distribusi-pdrb';
   const activeTriwulan = isTriwulanan ? triwulan : 'Tahunan';
 
   /* ------------------------------- Muat data ------------------------------- */
@@ -101,27 +127,30 @@ export default function IndikatorEditor() {
   }, [detail, activeTriwulan, syncPending]);
 
   /* ---------------------------- Simpan satu sel ---------------------------- */
-  const flushOne = useCallback(async (key) => {
-    timerRef.current.delete(key);
-    const payload = pendingRef.current.get(key);
-    if (!payload) return;
+  const flushOne = useCallback(
+    async (key) => {
+      timerRef.current.delete(key);
+      const payload = pendingRef.current.get(key);
+      if (!payload) return;
 
-    pendingRef.current.delete(key);
-    syncPending();
-    setStatus('saving');
-
-    try {
-      await api.put('/indikator/nilai', payload);
-      setSaveError('');
-      setLastSavedAt(new Date());
-      setStatus(pendingRef.current.size > 0 ? 'dirty' : 'saved');
-    } catch (err) {
-      pendingRef.current.set(key, payload);
+      pendingRef.current.delete(key);
       syncPending();
-      setStatus('error');
-      setSaveError(getErrorMessage(err));
-    }
-  }, [syncPending]);
+      setStatus('saving');
+
+      try {
+        await api.put('/indikator/nilai', payload);
+        setSaveError('');
+        setLastSavedAt(new Date());
+        setStatus(pendingRef.current.size > 0 ? 'dirty' : 'saved');
+      } catch (err) {
+        pendingRef.current.set(key, payload);
+        syncPending();
+        setStatus('error');
+        setSaveError(getErrorMessage(err));
+      }
+    },
+    [syncPending]
+  );
 
   /* ------------------------ Simpan semua perubahan ------------------------ */
   const simpanSekarang = useCallback(async () => {
@@ -221,11 +250,105 @@ export default function IndikatorEditor() {
     setTriwulan(next);
   }
 
-  const years = useMemo(
+  const yearsAll = useMemo(
     () => (detail?.tahunList || []).slice().sort((a, b) => b.tahun - a.tahun),
     [detail]
   );
-  const subIndikator = detail?.subIndikator || [];
+  const years = useMemo(
+    () => (yearFilter === 'all' ? yearsAll : yearsAll.filter((y) => String(y.id) === yearFilter)),
+    [yearsAll, yearFilter]
+  );
+  const subIndikator = useMemo(() => detail?.subIndikator || [], [detail]);
+
+  /* --- Total akumulasi real-time (khusus kategori Distribusi PDRB) --- */
+  const totals = useMemo(() => {
+    if (!isDistribusi) return [];
+    return yearsAll.map((tahun) => {
+      let total = 0;
+      let filled = 0;
+      subIndikator.forEach((sub) => {
+        const num = angkaDari(values[keyOf(sub.id, tahun.id)]);
+        if (num === null) return;
+        total += num;
+        filled += 1;
+      });
+      const lengkap = filled === subIndikator.length && subIndikator.length > 0;
+      const tepat = lengkap && Math.abs(total - 100) < TOTAL_TOLERANCE;
+      return { tahunId: tahun.id, tahun: tahun.tahun, total, filled, count: subIndikator.length, tepat };
+    });
+  }, [isDistribusi, yearsAll, subIndikator, values]);
+
+  const adaTotalBermasalah = totals.some((t) => !t.tepat);
+
+  /* ------------------- CRUD sub-indikator (kelola daftar) ------------------ */
+  function resetForm() {
+    setForm(EMPTY_FORM);
+    setSubError('');
+  }
+
+  function editSub(sub) {
+    setShowManage(true);
+    setSubNotice('');
+    setSubError('');
+    setForm({
+      id: sub.id,
+      nama_indikator: sub.nama_indikator || '',
+      satuan: sub.satuan || '',
+      deskripsi_singkat: sub.deskripsi_singkat || '',
+      urutan: sub.urutan ?? '',
+    });
+  }
+
+  async function simpanSub(event) {
+    event.preventDefault();
+    if (!form.nama_indikator.trim()) {
+      setSubError('Nama indikator wajib diisi.');
+      return;
+    }
+    setSavingSub(true);
+    setSubError('');
+    setSubNotice('');
+    try {
+      if (form.id) {
+        await api.put(`/sub-indikator/${form.id}`, {
+          nama_indikator: form.nama_indikator.trim(),
+          satuan: form.satuan.trim(),
+          deskripsi_singkat: form.deskripsi_singkat.trim(),
+          urutan: form.urutan === '' ? undefined : Number(form.urutan),
+        });
+        setSubNotice('Indikator berhasil diperbarui.');
+      } else {
+        await api.post('/sub-indikator', {
+          kategori_slug: slug,
+          nama_indikator: form.nama_indikator.trim(),
+          satuan: form.satuan.trim(),
+          deskripsi_singkat: form.deskripsi_singkat.trim(),
+          urutan: form.urutan === '' ? undefined : Number(form.urutan),
+        });
+        setSubNotice('Indikator baru berhasil ditambahkan.');
+      }
+      resetForm();
+      await muatData();
+    } catch (err) {
+      setSubError(getErrorMessage(err));
+    } finally {
+      setSavingSub(false);
+    }
+  }
+
+  async function hapusSub(sub) {
+    if (!window.confirm(`Hapus indikator "${sub.nama_indikator}" beserta seluruh nilainya?`)) return;
+    setSubError('');
+    setSubNotice('');
+    try {
+      await api.delete(`/sub-indikator/${sub.id}`);
+      if (form.id === sub.id) resetForm();
+      setSubNotice('Indikator berhasil dihapus.');
+      await muatData();
+    } catch (err) {
+      setSubError(getErrorMessage(err));
+    }
+  }
 
   const statusInfo = useMemo(() => {
     switch (status) {
@@ -280,7 +403,7 @@ export default function IndikatorEditor() {
         <div>
           <h2>{detail?.kategori?.nama_kategori || 'Indikator'}</h2>
           <p className="muted">
-            {subIndikator.length} sub-indikator · {years.length} tahun · Masukkan angka langsung pada tabel, perubahan
+            {subIndikator.length} indikator · {yearsAll.length} tahun · Masukkan angka langsung pada tabel, perubahan
             tersimpan otomatis.
           </p>
         </div>
@@ -290,20 +413,36 @@ export default function IndikatorEditor() {
         </button>
       </header>
 
-      {isTriwulanan && (
-        <div className="segmented tab-segmented" role="group" aria-label="Pilih triwulan">
-          {TRIWULAN_TABS.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              className={tab.value === triwulan ? 'is-active' : ''}
-              onClick={() => gantiTriwulan(tab.value)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="editor-filters">
+        {isTriwulanan && (
+          <div className="segmented tab-segmented" role="group" aria-label="Pilih triwulan">
+            {TRIWULAN_TABS.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                className={tab.value === triwulan ? 'is-active' : ''}
+                onClick={() => gantiTriwulan(tab.value)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <label className="filter-field">
+          <Filter size={14} />
+          <span>Tahun</span>
+          <select value={yearFilter} onChange={(event) => setYearFilter(event.target.value)}>
+            <option value="all">Semua tahun ({yearsAll.length})</option>
+            {yearsAll.map((tahun) => (
+              <option key={tahun.id} value={String(tahun.id)}>
+                {tahun.tahun}
+                {tahun.is_active ? ' (aktif)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <div className={`editor-toolbar card tone-${statusInfo.tone}`}>
         <span className="editor-status">
@@ -324,7 +463,7 @@ export default function IndikatorEditor() {
       {subIndikator.length === 0 ? (
         <div className="alert alert-info">
           <Info size={16} />
-          <span>Belum ada sub-indikator pada kategori ini. Tambahkan sub-indikator atau import melalui CSV.</span>
+          <span>Belum ada indikator pada kategori ini. Tambahkan melalui panel &ldquo;Kelola Daftar Indikator&rdquo;.</span>
         </div>
       ) : (
         <div className="matrix-card card">
@@ -353,15 +492,18 @@ export default function IndikatorEditor() {
                       const menunggu = pendingKeys.has(key);
                       return (
                         <td key={key} className={menunggu ? 'is-pending' : ''}>
-                          <input
-                            className="matrix-input"
-                            type="text"
-                            inputMode="decimal"
-                            value={values[key] ?? ''}
-                            onChange={(event) => handleChange(sub.id, tahun.id, event.target.value)}
-                            placeholder="—"
-                            aria-label={`${sub.nama_indikator} ${tahun.tahun}`}
-                          />
+                          <div className="matrix-input-group">
+                            <input
+                              className="matrix-input"
+                              type="text"
+                              inputMode="decimal"
+                              value={values[key] ?? ''}
+                              onChange={(event) => handleChange(sub.id, tahun.id, event.target.value)}
+                              placeholder="—"
+                              aria-label={`${sub.nama_indikator} ${tahun.tahun}`}
+                            />
+                            {sub.satuan ? <span className="matrix-input-unit">{sub.satuan}</span> : null}
+                          </div>
                         </td>
                       );
                     })}
@@ -373,10 +515,155 @@ export default function IndikatorEditor() {
         </div>
       )}
 
+      {isDistribusi && subIndikator.length > 0 && (
+        <div className="card total-panel">
+          <div className="total-panel-head">
+            <h3>Total Akumulasi Distribusi PDRB</h3>
+            <span className="muted">Idealnya 100% untuk setiap tahun</span>
+          </div>
+          <div className="total-chips">
+            {totals.map((item) => (
+              <div key={item.tahunId} className={`total-chip tone-${item.tepat ? 'ok' : 'warn'}`}>
+                <span className="total-year">{item.tahun}</span>
+                <span className="total-value">{item.total.toFixed(2)}%</span>
+                <span className="total-note">
+                  {item.tepat
+                    ? 'Tepat 100%'
+                    : item.filled < item.count
+                      ? `${item.filled}/${item.count} terisi`
+                      : '≠ 100%'}
+                </span>
+              </div>
+            ))}
+          </div>
+          {adaTotalBermasalah && (
+            <p className="total-warn">
+              <AlertTriangle size={14} />
+              Total akumulasi pada tahun bertanda kuning belum tepat 100%. Periksa kembali nilai ke-17 sektor.
+            </p>
+          )}
+        </div>
+      )}
+
       <p className="muted editor-hint">
         <Info size={14} /> Nilai kosong akan disimpan sebagai tidak ada data. Gunakan tanda minus (-) untuk nilai
-        negatif dan maksimal 2 angka desimal.
+        negatif dan maksimal 4 angka desimal.
       </p>
+
+      <section className="card manage-card">
+        <button
+          type="button"
+          className="manage-toggle"
+          onClick={() => setShowManage((open) => !open)}
+          aria-expanded={showManage}
+        >
+          <span className="manage-toggle-title">
+            <Settings2 size={16} />
+            Kelola Daftar Indikator
+            <span className="badge badge-muted">{subIndikator.length}</span>
+          </span>
+          <ChevronDown size={16} className={showManage ? 'is-open' : ''} />
+        </button>
+
+        {showManage && (
+          <div className="manage-body">
+            {subError && (
+              <div className="alert alert-danger" role="alert">
+                <AlertCircle size={16} />
+                <span>{subError}</span>
+              </div>
+            )}
+            {subNotice && (
+              <div className="alert alert-success" role="status">
+                <CheckCircle2 size={16} />
+                <span>{subNotice}</span>
+              </div>
+            )}
+
+            <form className="manage-form" onSubmit={simpanSub}>
+              <div className="manage-form-row">
+                <label>
+                  Nama indikator <span className="req">*</span>
+                  <input
+                    type="text"
+                    value={form.nama_indikator}
+                    maxLength={200}
+                    placeholder="mis. Laju Pertumbuhan Ekonomi"
+                    onChange={(event) => setForm((prev) => ({ ...prev, nama_indikator: event.target.value }))}
+                  />
+                </label>
+                <label>
+                  Satuan
+                  <input
+                    type="text"
+                    value={form.satuan}
+                    maxLength={50}
+                    placeholder="%, jiwa, Rp, Tahun, Indeks…"
+                    onChange={(event) => setForm((prev) => ({ ...prev, satuan: event.target.value }))}
+                  />
+                </label>
+                <label className="manage-urutan">
+                  Urutan
+                  <input
+                    type="number"
+                    min="0"
+                    max="9999"
+                    value={form.urutan}
+                    placeholder="auto"
+                    onChange={(event) => setForm((prev) => ({ ...prev, urutan: event.target.value }))}
+                  />
+                </label>
+              </div>
+              <label>
+                Deskripsi singkat
+                <input
+                  type="text"
+                  value={form.deskripsi_singkat}
+                  maxLength={255}
+                  placeholder="Penjelasan singkat indikator (opsional)"
+                  onChange={(event) => setForm((prev) => ({ ...prev, deskripsi_singkat: event.target.value }))}
+                />
+              </label>
+              <div className="manage-form-actions">
+                <button type="submit" className="btn btn-primary btn-sm" disabled={savingSub}>
+                  {savingSub ? <span className="spinner" /> : form.id ? <Save size={15} /> : <Plus size={15} />}
+                  {form.id ? 'Perbarui Indikator' : 'Tambah Indikator'}
+                </button>
+                {form.id && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={resetForm}>
+                    Batal
+                  </button>
+                )}
+              </div>
+            </form>
+
+            <ul className="manage-list">
+              {subIndikator.map((sub) => (
+                <li key={sub.id} className={form.id === sub.id ? 'is-editing' : ''}>
+                  <div className="manage-item-info">
+                    <strong>{sub.nama_indikator}</strong>
+                    <span className="unit-pill">{sub.satuan || 'tanpa satuan'}</span>
+                    <span className="manage-item-order">#{sub.urutan}</span>
+                  </div>
+                  <div className="manage-item-actions">
+                    <button type="button" className="btn btn-ghost btn-icon" title="Ubah" onClick={() => editSub(sub)}>
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon btn-icon-danger"
+                      title="Hapus"
+                      onClick={() => hapusSub(sub)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

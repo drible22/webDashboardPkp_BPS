@@ -108,7 +108,7 @@ CREATE TABLE `nilai_indikator` (
   `sub_indikator_id` INT UNSIGNED NOT NULL,
   `tahun_id`         INT UNSIGNED NOT NULL,
   `triwulan`         ENUM('Tahunan','Q1','Q2','Q3','Q4') NOT NULL DEFAULT 'Tahunan',
-  `nilai`            DECIMAL(15,2) NULL,
+  `nilai`            DECIMAL(18,4) NULL COMMENT 'Mendukung hingga 4 angka desimal',
   `updated_at`       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_nilai` (`sub_indikator_id`, `tahun_id`, `triwulan`),
@@ -144,7 +144,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 -- --- users: 1 admin default (password: Admin@2026!, bcrypt salt 12) ---------
 INSERT INTO `users` (`username`, `password`, `role`) VALUES
-('admin', '$2a$12$7s/CCy6PotSolsPe76t2LuitU5aG4ll8.yUJeiH/FtYO63ZnwdMKa', 'admin');
+('admin', '$2a$12$WBwZ4EjFXXFaxJ80v3aMCeEMz5o.7jQh9W2rEUM/PX3cNrtVlGXq.', 'admin');
 
 -- --- kategori_indikator: 9 menu utama --------------------------------------
 INSERT INTO `kategori_indikator` (`slug`, `nama_kategori`, `penjelasan`, `urutan`) VALUES
@@ -158,54 +158,103 @@ INSERT INTO `kategori_indikator` (`slug`, `nama_kategori`, `penjelasan`, `urutan
 ('laju-sektoral',     'Laju Sektoral',       'Laju pertumbuhan masing-masing sektor ekonomi sebagai gambaran dinamika sektoral daerah.', 8),
 ('pdrb-triwulanan',   'PDRB Triwulanan',     'Nilai PDRB per triwulan (Q1-Q4) yang menggambarkan pola musiman dan kinerja ekonomi antar triwulan.', 9);
 
--- --- sub_indikator ---------------------------------------------------------
--- Ekonomi & PDRB
-INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
-(1, 'PDRB Atas Dasar Harga Berlaku', 'Nilai tambah bruto atas dasar harga berlaku', 'Juta Rupiah', 1),
-(1, 'PDRB Atas Dasar Harga Konstan', 'Nilai tambah bruto atas dasar harga konstan', 'Juta Rupiah', 2),
-(1, 'Laju Pertumbuhan Ekonomi',      'Pertumbuhan PDRB atas dasar harga konstan',   'Persen', 3),
-(1, 'PDRB Per Kapita',               'PDRB dibagi jumlah penduduk pertengahan tahun','Rupiah', 4),
-(1, 'Inflasi',                       'Perubahan indeks harga konsumen tahunan',     'Persen', 5);
+-- --- sub_indikator: 8 Kategori Utama / 67 Indikator ------------------------
+-- (Kategori 1-8. Kategori 9 PDRB Triwulanan mengikuti di bawah.)
+-- Untuk memuat ulang data master ini tanpa membangun ulang seluruh skema,
+-- jalankan: mysql -u root dashboard_pkp < backend/seed_indikator.sql
 
--- Pendidikan
+-- Kategori 1: Ekonomi dan PDRB (4 indikator)
 INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
-(2, 'Angka Melek Huruf',            'Persentase penduduk usia 15+ yang dapat membaca dan menulis', 'Persen', 1),
-(2, 'Rata-rata Lama Sekolah',       'Rata-rata lama sekolah penduduk usia 25+',                    'Tahun', 2),
-(2, 'Angka Partisipasi Sekolah',    'Persentase penduduk usia sekolah yang masih bersekolah',      'Persen', 3);
+(1, 'PDRB ADHK',                'Nilai tambah bruto atas dasar harga konstan (tahun dasar)', 'Miliar Rp', 1),
+(1, 'PDRB ADHB',                'Nilai tambah bruto atas dasar harga berlaku',               'Miliar Rp', 2),
+(1, 'Laju Pertumbuhan Ekonomi', 'Pertumbuhan PDRB ADHK dibanding tahun sebelumnya',          '%',         3),
+(1, 'Laju Inflasi Tahunan',     'Perubahan indeks harga konsumen tahunan',                   '%',         4);
 
--- Demografi
+-- Kategori 2: Pendidikan (11 indikator)
 INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
-(3, 'Jumlah Penduduk',              'Total penduduk pertengahan tahun',            'Jiwa', 1),
-(3, 'Laju Pertumbuhan Penduduk',    'Pertumbuhan penduduk per tahun',              'Persen', 2),
-(3, 'Kepadatan Penduduk',           'Jumlah penduduk per kilometer persegi',       'Jiwa/Km2', 3);
+(2, 'Angka Melek Huruf',      'Persentase penduduk usia 15+ yang dapat membaca dan menulis', '%', 1),
+(2, 'Rata-rata Lama Sekolah', 'Rata-rata lama sekolah penduduk usia 25+',                    'Tahun', 2),
+(2, 'APM SD/MI',              'Angka Partisipasi Murni jenjang SD/MI',                        '%', 3),
+(2, 'APM SMP/MTs',            'Angka Partisipasi Murni jenjang SMP/MTs',                      '%', 4),
+(2, 'APM SMA/SMK/MA',         'Angka Partisipasi Murni jenjang SMA/SMK/MA',                   '%', 5),
+(2, 'APK SD/MI',              'Angka Partisipasi Kasar jenjang SD/MI',                        '%', 6),
+(2, 'APK SMP/MTs',            'Angka Partisipasi Kasar jenjang SMP/MTs',                      '%', 7),
+(2, 'APK SMA/SMK/MA',         'Angka Partisipasi Kasar jenjang SMA/SMK/MA',                   '%', 8),
+(2, 'APS 7–12 Tahun',         'Angka Partisipasi Sekolah usia 7–12 tahun',                    '%', 9),
+(2, 'APS 13–15 Tahun',        'Angka Partisipasi Sekolah usia 13–15 tahun',                   '%', 10),
+(2, 'APS 16–18 Tahun',        'Angka Partisipasi Sekolah usia 16–18 tahun',                   '%', 11);
 
--- Ketenagakerjaan
+-- Kategori 3: Demografi (6 indikator)
 INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
-(4, 'Tingkat Partisipasi Angkatan Kerja', 'Persentase angkatan kerja terhadap usia kerja', 'Persen', 1),
-(4, 'Tingkat Pengangguran Terbuka',       'Persentase pengangguran terhadap angkatan kerja','Persen', 2);
+(3, 'Laju Pertumbuhan Penduduk',              'Pertumbuhan penduduk per tahun',                  '%', 1),
+(3, 'Kepadatan Penduduk',                     'Jumlah penduduk per kilometer persegi',           'jiwa/km²', 2),
+(3, 'Jumlah Penduduk',                        'Total penduduk pertengahan tahun',                'jiwa', 3),
+(3, 'Penduduk Usia Produktif (15–64 Tahun)',  'Penduduk usia 15–64 tahun',                       'jiwa', 4),
+(3, 'Angka Ketergantungan',                   'Rasio penduduk non-produktif terhadap produktif', '-', 5),
+(3, 'Penduduk Usia Lanjut (60+ Tahun)',       'Penduduk usia 60 tahun ke atas',                  'jiwa', 6);
 
--- Kemiskinan & Sosial
+-- Kategori 4: Ketenagakerjaan (2 indikator)
 INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
-(5, 'Persentase Penduduk Miskin',   'Jumlah penduduk miskin terhadap total penduduk', 'Persen', 1),
-(5, 'Indeks Kedalaman Kemiskinan',  'Rata-rata kesenjangan pengeluaran penduduk miskin','Indeks', 2);
+(4, 'Tingkat Pengangguran Terbuka (TPT)',         'Persentase pengangguran terhadap angkatan kerja',        '%', 1),
+(4, 'Tingkat Partisipasi Angkatan Kerja (TPAK)', 'Persentase angkatan kerja terhadap penduduk usia kerja', '%', 2);
 
--- Distribusi PDRB
+-- Kategori 5: Kemiskinan dan Sosial (5 indikator)
 INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
-(6, 'Kontribusi Sektor Pertanian',  'Share sektor pertanian terhadap PDRB', 'Persen', 1),
-(6, 'Kontribusi Sektor Industri',   'Share sektor industri pengolahan terhadap PDRB','Persen', 2);
+(5, 'Garis Kemiskinan (Per Kapita per Bulan)', 'Batas pengeluaran minimum per kapita per bulan',    'Rp', 1),
+(5, 'Persentase Penduduk Miskin (P0)',         'Proporsi penduduk di bawah garis kemiskinan',       '%', 2),
+(5, 'Indeks Kedalaman Kemiskinan (P1)',        'Rata-rata kesenjangan pengeluaran penduduk miskin', '-', 3),
+(5, 'Indeks Keparahan Kemiskinan (P2)',        'Ketimpangan pengeluaran antar penduduk miskin',     '-', 4),
+(5, 'Angka Kriminalitas',                      'Jumlah tindak kriminal per periode',                'kasus', 5);
 
--- IPM & Dimensi
+-- Kategori 6: Distribusi PDRB (17 indikator, satuan %)
 INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
-(7, 'Indeks Pembangunan Manusia',   'IPM gabungan tiga dimensi',                   'Indeks', 1),
-(7, 'Umur Harapan Hidup',           'Angka harapan hidup saat lahir',              'Tahun', 2),
-(7, 'Pengeluaran Per Kapita',       'Pengeluaran per kapita disesuaikan',          'Ribu Rupiah', 3);
+(6, 'Pertanian, Kehutanan, dan Perikanan',                                          'Kontribusi sektor pertanian, kehutanan, dan perikanan terhadap total PDRB', '%', 1),
+(6, 'Pertambangan dan Penggalian',                                                   'Kontribusi sektor pertambangan dan penggalian terhadap total PDRB',         '%', 2),
+(6, 'Industri Pengolahan',                                                           'Kontribusi sektor industri pengolahan terhadap total PDRB',                 '%', 3),
+(6, 'Pengadaan Listrik dan Gas',                                                     'Kontribusi sektor pengadaan listrik dan gas terhadap total PDRB',           '%', 4),
+(6, 'Pengadaan Air, Pengelolaan Sampah, Limbah dan Daur Ulang',                      'Kontribusi sektor pengadaan air dan pengelolaan sampah terhadap total PDRB', '%', 5),
+(6, 'Konstruksi',                                                                    'Kontribusi sektor konstruksi terhadap total PDRB',                          '%', 6),
+(6, 'Perdagangan Besar dan Eceran; Reparasi Mobil dan Sepeda Motor',                 'Kontribusi sektor perdagangan terhadap total PDRB',                         '%', 7),
+(6, 'Transportasi dan Pergudangan',                                                  'Kontribusi sektor transportasi dan pergudangan terhadap total PDRB',        '%', 8),
+(6, 'Penyediaan Akomodasi dan Makan Minum',                                          'Kontribusi sektor akomodasi dan makan minum terhadap total PDRB',           '%', 9),
+(6, 'Informasi dan Komunikasi',                                                      'Kontribusi sektor informasi dan komunikasi terhadap total PDRB',            '%', 10),
+(6, 'Jasa Keuangan dan Asuransi',                                                    'Kontribusi sektor jasa keuangan dan asuransi terhadap total PDRB',          '%', 11),
+(6, 'Real Estate',                                                                   'Kontribusi sektor real estate terhadap total PDRB',                         '%', 12),
+(6, 'Jasa Perusahaan',                                                               'Kontribusi sektor jasa perusahaan terhadap total PDRB',                     '%', 13),
+(6, 'Administrasi Pemerintahan, Pertahanan dan Jaminan Sosial Wajib',                'Kontribusi sektor administrasi pemerintahan terhadap total PDRB',           '%', 14),
+(6, 'Jasa Pendidikan',                                                               'Kontribusi sektor jasa pendidikan terhadap total PDRB',                     '%', 15),
+(6, 'Jasa Kesehatan dan Kegiatan Sosial',                                            'Kontribusi sektor jasa kesehatan dan kegiatan sosial terhadap total PDRB',  '%', 16),
+(6, 'Jasa Lainnya',                                                                  'Kontribusi sektor jasa lainnya terhadap total PDRB',                        '%', 17);
 
--- Laju Sektoral
+-- Kategori 7: IPM dan Dimensi (5 indikator)
 INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
-(8, 'Laju Pertumbuhan Sektor Pertanian', 'Pertumbuhan sektor pertanian', 'Persen', 1),
-(8, 'Laju Pertumbuhan Sektor Industri',  'Pertumbuhan sektor industri',  'Persen', 2);
+(7, 'Indeks Pembangunan Manusia (IPM)',     'Indeks komposit pembangunan manusia',                      'Indeks',        1),
+(7, 'Angka Harapan Hidup saat Lahir (AHH)', 'Angka harapan hidup saat lahir (dimensi kesehatan)',       'Tahun',         2),
+(7, 'Harapan Lama Sekolah (HLS)',           'Harapan lama sekolah (dimensi pendidikan)',                'Tahun',         3),
+(7, 'Rata-rata Lama Sekolah (RLS)',         'Rata-rata lama sekolah (dimensi pendidikan)',              'Tahun',         4),
+(7, 'Pengeluaran per Kapita Disesuaikan',   'Pengeluaran per kapita disesuaikan (standar hidup layak)', 'Ribu Rp/tahun', 5);
 
--- PDRB Triwulanan
+-- Kategori 8: Laju Sektoral (17 indikator, satuan %, mendukung negatif)
+INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
+(8, 'Pertanian, Kehutanan, dan Perikanan',                           'Laju pertumbuhan sektor pertanian, kehutanan, dan perikanan',  '%', 1),
+(8, 'Pertambangan dan Penggalian',                                   'Laju pertumbuhan sektor pertambangan dan penggalian',          '%', 2),
+(8, 'Industri Pengolahan',                                           'Laju pertumbuhan sektor industri pengolahan',                  '%', 3),
+(8, 'Pengadaan Listrik dan Gas',                                     'Laju pertumbuhan sektor pengadaan listrik dan gas',            '%', 4),
+(8, 'Pengadaan Air, Pengelolaan Sampah, Limbah dan Daur Ulang',      'Laju pertumbuhan sektor pengadaan air dan pengelolaan sampah', '%', 5),
+(8, 'Konstruksi',                                                    'Laju pertumbuhan sektor konstruksi',                           '%', 6),
+(8, 'Perdagangan Besar dan Eceran; Reparasi Mobil dan Sepeda Motor', 'Laju pertumbuhan sektor perdagangan',                          '%', 7),
+(8, 'Transportasi dan Pergudangan',                                  'Laju pertumbuhan sektor transportasi dan pergudangan',         '%', 8),
+(8, 'Penyediaan Akomodasi dan Makan Minum',                          'Laju pertumbuhan sektor akomodasi dan makan minum',            '%', 9),
+(8, 'Informasi dan Komunikasi',                                      'Laju pertumbuhan sektor informasi dan komunikasi',             '%', 10),
+(8, 'Jasa Keuangan dan Asuransi',                                    'Laju pertumbuhan sektor jasa keuangan dan asuransi',           '%', 11),
+(8, 'Real Estate',                                                   'Laju pertumbuhan sektor real estate',                          '%', 12),
+(8, 'Jasa Perusahaan',                                               'Laju pertumbuhan sektor jasa perusahaan',                      '%', 13),
+(8, 'Administrasi Pemerintahan, Pertahanan dan Jaminan Sosial Wajib','Laju pertumbuhan sektor administrasi pemerintahan',            '%', 14),
+(8, 'Jasa Pendidikan',                                               'Laju pertumbuhan sektor jasa pendidikan',                      '%', 15),
+(8, 'Jasa Kesehatan dan Kegiatan Sosial',                            'Laju pertumbuhan sektor jasa kesehatan dan kegiatan sosial',   '%', 16),
+(8, 'Jasa Lainnya',                                                  'Laju pertumbuhan sektor jasa lainnya',                         '%', 17);
+
+-- Kategori 9: PDRB Triwulanan (2 indikator, tetap)
 INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
 (9, 'PDRB Triwulanan ADHB', 'PDRB triwulanan atas dasar harga berlaku', 'Juta Rupiah', 1),
 (9, 'PDRB Triwulanan ADHK', 'PDRB triwulanan atas dasar harga konstan','Juta Rupiah', 2);
@@ -216,51 +265,51 @@ INSERT INTO `tahun_data` (`tahun`, `is_active`) VALUES
 (2020,0),(2021,0),(2022,0),(2023,0),(2024,0),(2025,0),(2026,1);
 
 -- --- nilai_indikator: contoh data Ekonomi & PDRB (Tahunan) -----------------
--- PDRB Atas Dasar Harga Berlaku (juta rupiah)
+-- PDRB ADHK (miliar rupiah) -> urutan 1
 INSERT INTO `nilai_indikator` (`sub_indikator_id`, `tahun_id`, `triwulan`, `nilai`)
 SELECT s.`id`, t.`id`, 'Tahunan', v.`nilai`
 FROM `sub_indikator` s
 JOIN `tahun_data` t
 JOIN (
-  SELECT 2014 AS tahun, 10450000.00 AS nilai UNION ALL
-  SELECT 2015, 11520000.00 UNION ALL
-  SELECT 2016, 12650000.00 UNION ALL
-  SELECT 2017, 13920000.00 UNION ALL
-  SELECT 2018, 15310000.00 UNION ALL
-  SELECT 2019, 16830000.00 UNION ALL
-  SELECT 2020, 16420000.00 UNION ALL
-  SELECT 2021, 17850000.00 UNION ALL
-  SELECT 2022, 19640000.00 UNION ALL
-  SELECT 2023, 21530000.00 UNION ALL
-  SELECT 2024, 23480000.00 UNION ALL
-  SELECT 2025, 25610000.00 UNION ALL
-  SELECT 2026, 27890000.00
+  SELECT 2014 AS tahun, 9230.00 AS nilai UNION ALL
+  SELECT 2015, 9720.00 UNION ALL
+  SELECT 2016, 10240.00 UNION ALL
+  SELECT 2017, 10780.00 UNION ALL
+  SELECT 2018, 11350.00 UNION ALL
+  SELECT 2019, 11940.00 UNION ALL
+  SELECT 2020, 11490.00 UNION ALL
+  SELECT 2021, 12010.00 UNION ALL
+  SELECT 2022, 12620.00 UNION ALL
+  SELECT 2023, 13250.00 UNION ALL
+  SELECT 2024, 13910.00 UNION ALL
+  SELECT 2025, 14620.00 UNION ALL
+  SELECT 2026, 15380.00
 ) v ON v.tahun = t.`tahun`
 WHERE s.`kategori_id` = 1 AND s.`urutan` = 1;
 
--- PDRB Atas Dasar Harga Konstan (juta rupiah)
+-- PDRB ADHB (miliar rupiah) -> urutan 2
 INSERT INTO `nilai_indikator` (`sub_indikator_id`, `tahun_id`, `triwulan`, `nilai`)
 SELECT s.`id`, t.`id`, 'Tahunan', v.`nilai`
 FROM `sub_indikator` s
 JOIN `tahun_data` t
 JOIN (
-  SELECT 2014 AS tahun, 9230000.00 AS nilai UNION ALL
-  SELECT 2015, 9720000.00 UNION ALL
-  SELECT 2016, 10240000.00 UNION ALL
-  SELECT 2017, 10780000.00 UNION ALL
-  SELECT 2018, 11350000.00 UNION ALL
-  SELECT 2019, 11940000.00 UNION ALL
-  SELECT 2020, 11490000.00 UNION ALL
-  SELECT 2021, 12010000.00 UNION ALL
-  SELECT 2022, 12620000.00 UNION ALL
-  SELECT 2023, 13250000.00 UNION ALL
-  SELECT 2024, 13910000.00 UNION ALL
-  SELECT 2025, 14620000.00 UNION ALL
-  SELECT 2026, 15380000.00
+  SELECT 2014 AS tahun, 10450.00 AS nilai UNION ALL
+  SELECT 2015, 11520.00 UNION ALL
+  SELECT 2016, 12650.00 UNION ALL
+  SELECT 2017, 13920.00 UNION ALL
+  SELECT 2018, 15310.00 UNION ALL
+  SELECT 2019, 16830.00 UNION ALL
+  SELECT 2020, 16420.00 UNION ALL
+  SELECT 2021, 17850.00 UNION ALL
+  SELECT 2022, 19640.00 UNION ALL
+  SELECT 2023, 21530.00 UNION ALL
+  SELECT 2024, 23480.00 UNION ALL
+  SELECT 2025, 25610.00 UNION ALL
+  SELECT 2026, 27890.00
 ) v ON v.tahun = t.`tahun`
 WHERE s.`kategori_id` = 1 AND s.`urutan` = 2;
 
--- Laju Pertumbuhan Ekonomi (persen)
+-- Laju Pertumbuhan Ekonomi (persen) -> urutan 3
 INSERT INTO `nilai_indikator` (`sub_indikator_id`, `tahun_id`, `triwulan`, `nilai`)
 SELECT s.`id`, t.`id`, 'Tahunan', v.`nilai`
 FROM `sub_indikator` s
@@ -282,29 +331,7 @@ JOIN (
 ) v ON v.tahun = t.`tahun`
 WHERE s.`kategori_id` = 1 AND s.`urutan` = 3;
 
--- PDRB Per Kapita (rupiah)
-INSERT INTO `nilai_indikator` (`sub_indikator_id`, `tahun_id`, `triwulan`, `nilai`)
-SELECT s.`id`, t.`id`, 'Tahunan', v.`nilai`
-FROM `sub_indikator` s
-JOIN `tahun_data` t
-JOIN (
-  SELECT 2014 AS tahun, 32450000.00 AS nilai UNION ALL
-  SELECT 2015, 35420000.00 UNION ALL
-  SELECT 2016, 38560000.00 UNION ALL
-  SELECT 2017, 41980000.00 UNION ALL
-  SELECT 2018, 45730000.00 UNION ALL
-  SELECT 2019, 49710000.00 UNION ALL
-  SELECT 2020, 48120000.00 UNION ALL
-  SELECT 2021, 51740000.00 UNION ALL
-  SELECT 2022, 56310000.00 UNION ALL
-  SELECT 2023, 60950000.00 UNION ALL
-  SELECT 2024, 65820000.00 UNION ALL
-  SELECT 2025, 71030000.00 UNION ALL
-  SELECT 2026, 76540000.00
-) v ON v.tahun = t.`tahun`
-WHERE s.`kategori_id` = 1 AND s.`urutan` = 4;
-
--- Inflasi (persen)
+-- Laju Inflasi Tahunan (persen) -> urutan 4
 INSERT INTO `nilai_indikator` (`sub_indikator_id`, `tahun_id`, `triwulan`, `nilai`)
 SELECT s.`id`, t.`id`, 'Tahunan', v.`nilai`
 FROM `sub_indikator` s
@@ -324,7 +351,7 @@ JOIN (
   SELECT 2025, 2.10 UNION ALL
   SELECT 2026, 2.50
 ) v ON v.tahun = t.`tahun`
-WHERE s.`kategori_id` = 1 AND s.`urutan` = 5;
+WHERE s.`kategori_id` = 1 AND s.`urutan` = 4;
 
 -- --- nilai_indikator: contoh PDRB Triwulanan (Q1 - Q4) ---------------------
 INSERT INTO `nilai_indikator` (`sub_indikator_id`, `tahun_id`, `triwulan`, `nilai`)

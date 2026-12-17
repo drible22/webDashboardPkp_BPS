@@ -44,7 +44,7 @@ const MENU_PENGATURAN = [
   { to: '/admin/panduan', label: 'Edit Penjelasan Indikator', icon: BookOpen },
   { to: '/admin/penjelasan', label: 'Edit Penjelasan', icon: Info },
   { to: '/admin/tahun', label: 'Kelola Tahun', icon: CalendarDays },
-  { to: '/admin/import', label: 'Import CSV', icon: FileSpreadsheet },
+  { to: '/admin/import', label: 'Import & Template', icon: FileSpreadsheet },
   { to: '/admin/backup', label: 'Backup Data', icon: Download },
   { to: '/admin/users', label: 'Manajemen User', icon: UserCog },
 ];

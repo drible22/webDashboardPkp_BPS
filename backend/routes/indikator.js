@@ -5,11 +5,41 @@ import pool from '../config/db.js';
 import { verifyToken } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
 import { recordAudit } from '../utils/audit.js';
-import { getClientIp } from '../utils/sanitize.js';
+import { sanitizeText, getClientIp } from '../utils/sanitize.js';
 
 const router = Router();
 
 const TRIWULAN = ['Tahunan', 'Q1', 'Q2', 'Q3', 'Q4'];
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * GET /api/indikator/master  (PROTECTED JWT)
+ * Seluruh kategori beserta sub-indikator-nya (master data 8 kategori / 67 indikator).
+ * Dipakai untuk membangun template Excel & filter pada panel admin.
+ * WAJIB didaftarkan sebelum rute "/indikator/:slug" agar "master" tidak dianggap slug.
+ */
+router.get('/indikator/master', verifyToken, async (_req, res) => {
+  try {
+    const [kategoriRows] = await pool.execute(
+      'SELECT id, slug, nama_kategori, penjelasan, urutan FROM kategori_indikator ORDER BY urutan ASC, id ASC'
+    );
+    const [subRows] = await pool.execute(
+      `SELECT id, kategori_id, nama_indikator, deskripsi_singkat, satuan, urutan
+         FROM sub_indikator
+        ORDER BY kategori_id ASC, urutan ASC, id ASC`
+    );
+
+    const data = kategoriRows.map((kategori) => ({
+      ...kategori,
+      subIndikator: subRows.filter((sub) => sub.kategori_id === kategori.id),
+    }));
+
+    return res.json({ data });
+  } catch (error) {
+    console.error('[indikator] master error:', error.message);
+    return res.status(500).json({ message: 'Gagal memuat master indikator.' });
+  }
+});
 
 /**
  * GET /api/indikator/:slug  (PUBLIK, read-only)
@@ -146,7 +176,7 @@ router.put(
         if (Math.abs(num) >= 1e13) {
           return res.status(400).json({ message: 'Nilai melebihi batas maksimum 15 digit.' });
         }
-        nilai = Number(num.toFixed(2));
+        nilai = Number(num.toFixed(4));
       }
 
       normalized.push({ subId, tahunId, triwulan, nilai });
@@ -214,6 +244,193 @@ router.put(
     } catch (error) {
       console.error('[indikator] simpan nilai error:', error.message);
       return res.status(500).json({ message: 'Gagal menyimpan nilai indikator.' });
+    }
+  }
+);
+
+/**
+ * POST /api/sub-indikator  (PROTECTED JWT)
+ * Menambah sub-indikator (indikator) baru pada sebuah kategori.
+ *
+ * Body: { kategori_slug, nama_indikator, satuan?, deskripsi_singkat?, urutan? }
+ */
+router.post(
+  '/sub-indikator',
+  verifyToken,
+  [
+    body('kategori_slug').trim().matches(SLUG_PATTERN).withMessage('kategori_slug tidak valid.'),
+    body('nama_indikator')
+      .trim()
+      .isLength({ min: 1, max: 200 })
+      .withMessage('Nama indikator wajib diisi (maks 200 karakter).'),
+    body('satuan').optional({ nullable: true }).isString().isLength({ max: 50 }),
+    body('deskripsi_singkat').optional({ nullable: true }).isString().isLength({ max: 255 }),
+    body('urutan').optional().isInt({ min: 0, max: 9999 }).withMessage('Urutan harus bilangan bulat.'),
+  ],
+  validateRequest,
+  async (req, res) => {
+    const slug = req.body.kategori_slug;
+    const namaIndikator = sanitizeText(req.body.nama_indikator, 200);
+    const satuan = req.body.satuan ? sanitizeText(req.body.satuan, 50) : null;
+    const deskripsi = req.body.deskripsi_singkat ? sanitizeText(req.body.deskripsi_singkat, 255) : null;
+
+    if (!namaIndikator) {
+      return res.status(400).json({ message: 'Nama indikator wajib diisi.' });
+    }
+
+    try {
+      const [kat] = await pool.execute(
+        'SELECT id FROM kategori_indikator WHERE slug = ? LIMIT 1',
+        [slug]
+      );
+      if (kat.length === 0) {
+        return res.status(404).json({ message: 'Kategori tidak ditemukan.' });
+      }
+      const kategoriId = kat[0].id;
+
+      let urutan = req.body.urutan !== undefined ? Number(req.body.urutan) : null;
+      if (urutan === null) {
+        const [maxRows] = await pool.execute(
+          'SELECT COALESCE(MAX(urutan), 0) AS maxUrutan FROM sub_indikator WHERE kategori_id = ?',
+          [kategoriId]
+        );
+        urutan = Number(maxRows[0].maxUrutan) + 1;
+      }
+
+      const [result] = await pool.execute(
+        `INSERT INTO sub_indikator (kategori_id, nama_indikator, deskripsi_singkat, satuan, urutan)
+         VALUES (?, ?, ?, ?, ?)`,
+        [kategoriId, namaIndikator, deskripsi, satuan, urutan]
+      );
+
+      await recordAudit({
+        userId: req.user.id,
+        aksi: 'TAMBAH_INDIKATOR',
+        detail: `Menambah indikator "${namaIndikator}" pada kategori ${slug}`,
+        ip: getClientIp(req),
+      });
+
+      return res.status(201).json({
+        message: 'Indikator berhasil ditambahkan.',
+        data: {
+          id: result.insertId,
+          kategori_id: kategoriId,
+          nama_indikator: namaIndikator,
+          deskripsi_singkat: deskripsi,
+          satuan,
+          urutan,
+        },
+      });
+    } catch (error) {
+      console.error('[indikator] tambah sub error:', error.message);
+      return res.status(500).json({ message: 'Gagal menambahkan indikator.' });
+    }
+  }
+);
+
+/**
+ * PUT /api/sub-indikator/:id  (PROTECTED JWT)
+ * Memperbarui nama/satuan/deskripsi/urutan sebuah indikator.
+ */
+router.put(
+  '/sub-indikator/:id',
+  verifyToken,
+  [
+    param('id').isInt({ min: 1 }).withMessage('ID indikator tidak valid.'),
+    body('nama_indikator').optional().trim().isLength({ min: 1, max: 200 }),
+    body('satuan').optional({ nullable: true }).isString().isLength({ max: 50 }),
+    body('deskripsi_singkat').optional({ nullable: true }).isString().isLength({ max: 255 }),
+    body('urutan').optional().isInt({ min: 0, max: 9999 }).withMessage('Urutan harus bilangan bulat.'),
+  ],
+  validateRequest,
+  async (req, res) => {
+    const id = Number(req.params.id);
+
+    try {
+      const [rows] = await pool.execute(
+        'SELECT id, nama_indikator, deskripsi_singkat, satuan, urutan FROM sub_indikator WHERE id = ? LIMIT 1',
+        [id]
+      );
+      if (rows.length === 0) {
+        return res.status(404).json({ message: 'Indikator tidak ditemukan.' });
+      }
+      const current = rows[0];
+
+      const nama =
+        req.body.nama_indikator !== undefined
+          ? sanitizeText(req.body.nama_indikator, 200)
+          : current.nama_indikator;
+      const satuan =
+        req.body.satuan !== undefined
+          ? (req.body.satuan ? sanitizeText(req.body.satuan, 50) : null)
+          : current.satuan;
+      const deskripsi =
+        req.body.deskripsi_singkat !== undefined
+          ? (req.body.deskripsi_singkat ? sanitizeText(req.body.deskripsi_singkat, 255) : null)
+          : current.deskripsi_singkat;
+      const urutan = req.body.urutan !== undefined ? Number(req.body.urutan) : current.urutan;
+
+      if (!nama) {
+        return res.status(400).json({ message: 'Nama indikator tidak boleh kosong.' });
+      }
+
+      await pool.execute(
+        'UPDATE sub_indikator SET nama_indikator = ?, deskripsi_singkat = ?, satuan = ?, urutan = ? WHERE id = ?',
+        [nama, deskripsi, satuan, urutan, id]
+      );
+
+      await recordAudit({
+        userId: req.user.id,
+        aksi: 'UPDATE_INDIKATOR',
+        detail: `Memperbarui indikator #${id} menjadi "${nama}"`,
+        ip: getClientIp(req),
+      });
+
+      return res.json({
+        message: 'Indikator berhasil diperbarui.',
+        data: { id, nama_indikator: nama, deskripsi_singkat: deskripsi, satuan, urutan },
+      });
+    } catch (error) {
+      console.error('[indikator] ubah sub error:', error.message);
+      return res.status(500).json({ message: 'Gagal memperbarui indikator.' });
+    }
+  }
+);
+
+/**
+ * DELETE /api/sub-indikator/:id  (PROTECTED JWT)
+ * Menghapus indikator beserta seluruh nilai terkait (ON DELETE CASCADE).
+ */
+router.delete(
+  '/sub-indikator/:id',
+  verifyToken,
+  [param('id').isInt({ min: 1 }).withMessage('ID indikator tidak valid.')],
+  validateRequest,
+  async (req, res) => {
+    const id = Number(req.params.id);
+
+    try {
+      const [rows] = await pool.execute(
+        'SELECT nama_indikator FROM sub_indikator WHERE id = ? LIMIT 1',
+        [id]
+      );
+      if (rows.length === 0) {
+        return res.status(404).json({ message: 'Indikator tidak ditemukan.' });
+      }
+
+      await pool.execute('DELETE FROM sub_indikator WHERE id = ?', [id]);
+
+      await recordAudit({
+        userId: req.user.id,
+        aksi: 'HAPUS_INDIKATOR',
+        detail: `Menghapus indikator "${rows[0].nama_indikator}" (#${id})`,
+        ip: getClientIp(req),
+      });
+
+      return res.json({ message: `Indikator "${rows[0].nama_indikator}" berhasil dihapus.` });
+    } catch (error) {
+      console.error('[indikator] hapus sub error:', error.message);
+      return res.status(500).json({ message: 'Gagal menghapus indikator.' });
     }
   }
 );

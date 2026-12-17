@@ -661,6 +661,246 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* --------------------- Filter tahun & triwulan (editor) ------------------- */
+
+.editor-filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.filter-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.filter-field > svg { color: var(--text-soft); flex-shrink: 0; }
+.filter-field > span { white-space: nowrap; }
+.filter-field select {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+}
+.filter-field select:focus { background: var(--surface-2); }
+
+/* ------------------ Input group dengan suffix satuan ---------------------- */
+
+.matrix-input-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.matrix-input-group .matrix-input { flex: 1; min-width: 0; }
+.matrix-input-unit {
+  flex-shrink: 0;
+  padding-right: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-soft);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.matrix-input:focus + .matrix-input-unit { color: var(--accent); }
+
+/* --------------------- Panel total akumulasi (Distribusi) ----------------- */
+
+.total-panel { padding: 16px 18px; }
+.total-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.total-panel-head h3 { font-size: 15.5px; }
+.total-panel-head .muted { font-size: 12.5px; }
+
+.total-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.total-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 108px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.total-chip.tone-ok { border-color: rgba(16, 185, 129, 0.4); background: var(--success-bg); }
+.total-chip.tone-warn { border-color: rgba(251, 191, 36, 0.55); background: var(--warning-bg); }
+.total-year { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.total-value {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.total-chip.tone-ok .total-value { color: var(--success); }
+.total-chip.tone-warn .total-value { color: var(--warning); }
+.total-note { font-size: 11px; color: var(--text-soft); }
+
+.total-warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: var(--warning);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.total-warn svg { flex-shrink: 0; }
+
+/* --------------------- Kelola daftar indikator (CRUD) --------------------- */
+
+.manage-card { padding: 0; overflow: hidden; }
+
+.manage-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 15px 18px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.manage-toggle:hover { background: var(--surface-2); }
+.manage-toggle > svg { color: var(--text-soft); transition: transform 0.2s ease; }
+.manage-toggle > svg.is-open { transform: rotate(180deg); }
+.manage-toggle-title { display: inline-flex; align-items: center; gap: 9px; }
+
+.manage-body {
+  padding: 4px 18px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.manage-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  margin-top: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.manage-form-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 0.7fr;
+  gap: 12px;
+}
+.manage-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.manage-form input {
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+.manage-form input:focus {
+  outline: none;
+  border-color: var(--brand-400);
+  box-shadow: 0 0 0 2px rgba(47, 107, 255, 0.22);
+}
+.manage-form-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.manage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  list-style: none;
+}
+.manage-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.manage-list li:hover { background: var(--surface-2); }
+.manage-list li.is-editing { border-color: var(--brand-400); background: var(--accent-tint); }
+
+.manage-item-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.manage-item-info strong {
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.manage-item-order {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.manage-item-actions { display: inline-flex; gap: 4px; flex-shrink: 0; }
+
 /* -------------------------------- Responsive ------------------------------ */
 
 @media (max-width: 1024px) {
@@ -685,5 +925,14 @@
   .admin-card-actions .btn { flex: 1; }
   .form-grid-2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .panduan-list-head .btn { width: 100%; justify-content: center; }
+  .editor-filters { align-items: stretch; }
+  .filter-field { width: 100%; justify-content: space-between; }
+  .filter-field select { flex: 1; text-align: left; }
+  .manage-form-row { grid-template-columns: minmax(0, 1fr); }
+  .manage-toggle { padding: 14px 16px; }
+  .manage-body { padding: 4px 14px 16px; }
+  .manage-form { padding: 14px; }
+  .manage-list li { flex-wrap: wrap; }
+  .manage-item-info strong { white-space: normal; }
   .toast { left: 16px; right: 16px; bottom: 16px; max-width: none; }
 }
