@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS `indicator_guides` (
   KEY `idx_guides_category` (`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Seed hanya bila tabel masih kosong (idempotent).
+-- Seed idempotent per-item: hanya menyisipkan panduan yang belum ada
+-- (berdasarkan pasangan category + name), sehingga aman dijalankan ulang
+-- tanpa menimpa panduan yang sudah diedit melalui panel admin.
 INSERT INTO `indicator_guides`
   (`category`, `name`, `abbreviation`, `unit`, `description`, `formula`, `source`, `urutan`)
 SELECT * FROM (
@@ -105,5 +107,20 @@ SELECT * FROM (
     'Pertumbuhan nilai tambah sektor pertanian atas dasar harga konstan dibandingkan tahun sebelumnya.',
     'LP Sektor = ((NTB Sektor t − NTB Sektor t-1) / NTB Sektor t-1) × 100',
     'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 1
+  UNION ALL SELECT 'pdrb-triwulanan', 'Laju Pertumbuhan PDRB Triwulanan Atas Dasar Harga Konstan (2010=100)', 'Laju TW ADHK', 'Persen (%)',
+    'Persentase perubahan PDRB triwulanan ADHK (tahun dasar 2010) per triwulan, memuat tiga metrik: q-to-q (terhadap triwulan sebelumnya), y-on-y (terhadap triwulan yang sama tahun sebelumnya), dan c-to-c (kumulatif terhadap periode kumulatif yang sama tahun sebelumnya). Memuat 17 Lapangan Usaha (A s.d. R,S,T,U) dan baris agregat Produk Domestik Regional Bruto.',
+    'q-to-q = ((NTB_t − NTB_t-1) / NTB_t-1) × 100 ; y-on-y = ((NTB_t − NTB_t-4) / NTB_t-4) × 100 ; c-to-c dihitung atas nilai kumulatif',
+    'BPS Kota Pangkal Pinang - Publikasi PDRB Triwulanan', 1
+  UNION ALL SELECT 'pdrb-triwulanan', 'Nilai PDRB Triwulanan Atas Dasar Harga Konstan (2010=100)', 'Nilai TW ADHK', 'Milyar Rupiah',
+    'Nilai tambah bruto seluruh lapangan usaha per triwulan yang dinilai dengan harga tahun dasar 2010, memuat Triwulan I s.d. Triwulan IV dan nilai Tahunan untuk 17 Lapangan Usaha (A s.d. R,S,T,U) serta baris agregat Produk Domestik Regional Bruto.',
+    'Nilai TW ADHK = Σ (Output lapangan usaha × Harga tahun dasar 2010)',
+    'BPS Kota Pangkal Pinang - Publikasi PDRB Triwulanan', 2
+  UNION ALL SELECT 'pdrb-triwulanan', 'Nilai PDRB Triwulanan Atas Dasar Harga Berlaku (ADHB)', 'Nilai TW ADHB', 'Milyar Rupiah',
+    'Nilai tambah bruto seluruh lapangan usaha per triwulan yang dinilai dengan harga berlaku pada tahun berjalan, memuat Triwulan I s.d. Triwulan IV dan nilai Tahunan untuk 17 Lapangan Usaha (A s.d. R,S,T,U) serta baris agregat Produk Domestik Regional Bruto.',
+    'Nilai TW ADHB = Σ Nilai Tambah Bruto lapangan usaha (harga berlaku)',
+    'BPS Kota Pangkal Pinang - Publikasi PDRB Triwulanan', 3
 ) AS seed
-WHERE NOT EXISTS (SELECT 1 FROM `indicator_guides`);
+WHERE NOT EXISTS (
+  SELECT 1 FROM `indicator_guides` g
+   WHERE g.`category` = seed.category AND g.`name` = seed.name
+);

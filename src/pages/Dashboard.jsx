@@ -11,6 +11,7 @@ import {
   GraduationCap,
   HeartHandshake,
   Info,
+  Layers,
   LineChart as LineChartIcon,
   Lock,
   PieChart,
@@ -162,6 +163,22 @@ export default function Dashboard() {
   }, [years, tahunDari, tahunSampai]);
 
   const subIndikator = useMemo(() => detail?.subIndikator || [], [detail]);
+
+  /* Kelompokkan sub-indikator per seksi `kelompok` (urutan tetap). */
+  const sections = useMemo(() => {
+    const groups = [];
+    subIndikator.forEach((sub) => {
+      const nama = sub.kelompok || '';
+      let last = groups[groups.length - 1];
+      if (!last || last.kelompok !== nama) {
+        last = { kelompok: nama, items: [] };
+        groups.push(last);
+      }
+      last.items.push(sub);
+    });
+    return groups;
+  }, [subIndikator]);
+  const punyaKelompok = useMemo(() => sections.some((s) => s.kelompok), [sections]);
 
   /* Peta nilai: `${subIndikatorId}:${tahunId}` -> nilai */
   const nilaiMap = useMemo(() => {
@@ -389,31 +406,42 @@ export default function Dashboard() {
               </section>
 
               {/* Kartu ringkasan angka terbaru */}
-              <section className="summary-grid">
-                {subIndikator.map((sub) => {
-                  const raw = tahunTerbaru ? nilaiMap.get(`${sub.id}:${tahunTerbaru.id}`) : undefined;
-                  return (
-                    <article className="card summary-card" key={sub.id}>
-                      <span className="summary-label">{sub.nama_indikator}</span>
-                      <span className="summary-value">
-                        {formatAngka(raw)}
-                        {sub.satuan ? <em className="summary-unit">{sub.satuan}</em> : null}
-                      </span>
-                      <span className="summary-foot">
-                        <CalendarRange size={13} />
-                        {tahunTerbaru ? `Tahun ${tahunTerbaru.tahun}` : 'Belum ada data'}
-                        {isTriwulanan ? ` · ${triwulan}` : ''}
-                      </span>
-                    </article>
-                  );
-                })}
-                {subIndikator.length === 0 && (
-                  <div className="alert alert-info">
-                    <Info size={16} />
-                    <span>Belum ada sub-indikator pada kategori ini.</span>
-                  </div>
-                )}
-              </section>
+              {subIndikator.length === 0 ? (
+                <div className="alert alert-info">
+                  <Info size={16} />
+                  <span>Belum ada sub-indikator pada kategori ini.</span>
+                </div>
+              ) : (
+                sections.map((section, sectionIdx) => (
+                  <section className="summary-section" key={section.kelompok || `section-${sectionIdx}`}>
+                    {section.kelompok ? (
+                      <h3 className="section-group-title">
+                        <Layers size={15} />
+                        {section.kelompok}
+                      </h3>
+                    ) : null}
+                    <div className="summary-grid">
+                      {section.items.map((sub) => {
+                        const raw = tahunTerbaru ? nilaiMap.get(`${sub.id}:${tahunTerbaru.id}`) : undefined;
+                        return (
+                          <article className="card summary-card" key={sub.id}>
+                            <span className="summary-label">{sub.nama_indikator}</span>
+                            <span className="summary-value">
+                              {formatAngka(raw)}
+                              {sub.satuan ? <em className="summary-unit">{sub.satuan}</em> : null}
+                            </span>
+                            <span className="summary-foot">
+                              <CalendarRange size={13} />
+                              {tahunTerbaru ? `Tahun ${tahunTerbaru.tahun}` : 'Belum ada data'}
+                              {isTriwulanan ? ` · ${triwulan}` : ''}
+                            </span>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))
+              )}
 
               {/* Grafik interaktif */}
               {subIndikator.length > 0 && (
@@ -521,6 +549,20 @@ export default function Dashboard() {
                   <div className="table-scroll">
                     <table className="data-table">
                       <thead>
+                        {punyaKelompok && (
+                          <tr className="data-group-row">
+                            <th className="sticky-col" aria-hidden="true" />
+                            {sections.map((section, sectionIdx) => (
+                              <th
+                                key={section.kelompok || `group-${sectionIdx}`}
+                                className="group-head"
+                                colSpan={section.items.length}
+                              >
+                                {section.kelompok || '—'}
+                              </th>
+                            ))}
+                          </tr>
+                        )}
                         <tr>
                           <th className="sticky-col">Tahun</th>
                           {subIndikator.map((sub) => (
@@ -532,22 +574,19 @@ export default function Dashboard() {
                         </tr>
                       </thead>
                       <tbody>
-                        {yearsView
-                          .slice()
-                          .reverse()
-                          .map((y) => (
-                            <tr key={y.id}>
-                              <td className="sticky-col">
-                                {y.tahun}
-                                {y.is_active ? <span className="dot-active" title="Tahun aktif" /> : null}
+                        {yearsView.map((y) => (
+                          <tr key={y.id}>
+                            <td className="sticky-col">
+                              {y.tahun}
+                              {y.is_active ? <span className="dot-active" title="Tahun aktif" /> : null}
+                            </td>
+                            {subIndikator.map((sub) => (
+                              <td key={sub.id} className="num">
+                                {formatAngka(nilaiMap.get(`${sub.id}:${y.id}`))}
                               </td>
-                              {subIndikator.map((sub) => (
-                                <td key={sub.id} className="num">
-                                  {formatAngka(nilaiMap.get(`${sub.id}:${y.id}`))}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
+                            ))}
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>

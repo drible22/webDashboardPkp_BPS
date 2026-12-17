@@ -14,6 +14,8 @@ const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
 const MAX_ROWS = 5000;
 const TRIWULAN = ['Tahunan', 'Q1', 'Q2', 'Q3', 'Q4'];
 const REQUIRED_COLUMNS = ['kategori_slug', 'nama_indikator', 'tahun', 'nilai'];
+// Token pada kolom nilai yang dianggap "belum ada data" dan disimpan sebagai NULL.
+const NULL_VALUE_TOKENS = new Set(['', '-', '–', '—', 'n/a', 'na', 'n.a.', 'null']);
 const ALLOWED_EXT = /\.(csv|xlsx)$/i;
 
 const upload = multer({
@@ -91,7 +93,7 @@ async function xlsxToObjects(buffer) {
  * Import nilai indikator dari file CSV atau XLSX (maks 2MB).
  *
  * Format kolom (baris pertama = header):
- *   kategori_slug, nama_indikator, tahun, nilai, triwulan?, satuan?, deskripsi_singkat?
+ *   kategori_slug, nama_indikator, tahun, nilai, triwulan?, satuan?, kelompok?, deskripsi_singkat?
  */
 router.post('/import-csv', verifyToken, uploadSingleFile, async (req, res) => {
   if (!req.file || !req.file.buffer) {
@@ -176,13 +178,14 @@ router.post('/import-csv', verifyToken, uploadSingleFile, async (req, res) => {
         let subId = subCache.get(subKey);
         if (!subId) {
           const [ins] = await connection.execute(
-            `INSERT INTO sub_indikator (kategori_id, nama_indikator, deskripsi_singkat, satuan, urutan)
-             VALUES (?, ?, ?, ?, ?)`,
+            `INSERT INTO sub_indikator (kategori_id, nama_indikator, deskripsi_singkat, satuan, kelompok, urutan)
+             VALUES (?, ?, ?, ?, ?, ?)`,
             [
               kategoriId,
               namaIndikator,
               (row.deskripsi_singkat || '').trim() || null,
               (row.satuan || '').trim() || null,
+              (row.kelompok || '').trim() || null,
               999,
             ]
           );
@@ -201,10 +204,10 @@ router.post('/import-csv', verifyToken, uploadSingleFile, async (req, res) => {
           tahunCache.set(tahun, tahunId);
         }
 
-        // Nilai: kosong -> NULL, selain itu wajib numerik.
+        // Nilai: kosong atau tanda "-" -> NULL (data belum rilis), selain itu wajib numerik.
         let nilai = null;
         const rawNilai = (row.nilai || '').toString().trim();
-        if (rawNilai !== '') {
+        if (!NULL_VALUE_TOKENS.has(rawNilai.toLowerCase())) {
           const num = Number(rawNilai);
           if (!Number.isFinite(num)) throw new Error(`nilai "${rawNilai}" bukan angka`);
           if (Math.abs(num) >= 1e13) throw new Error('nilai melebihi batas maksimum 15 digit');

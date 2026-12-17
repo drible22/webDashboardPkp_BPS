@@ -24,6 +24,7 @@ const TEMPLATE_COLUMNS = [
   { header: 'kategori', key: 'kategori', width: 24 },
   { header: 'nama_indikator', key: 'nama_indikator', width: 54 },
   { header: 'satuan', key: 'satuan', width: 16 },
+  { header: 'kelompok', key: 'kelompok', width: 40 },
   { header: 'tahun', key: 'tahun', width: 10 },
   { header: 'nilai', key: 'nilai', width: 16 },
   { header: 'triwulan', key: 'triwulan', width: 12 },
@@ -134,6 +135,7 @@ export default function ImportCsv() {
             kategori: kat.nama_kategori,
             nama_indikator: sub.nama_indikator,
             satuan: sub.satuan || '',
+            kelompok: sub.kelompok || '',
             tahun: tahunAktif,
             nilai: '',
             triwulan: 'Tahunan',
@@ -239,11 +241,11 @@ export default function ImportCsv() {
         <p className="muted" style={{ marginTop: 8 }}>
           Baris pertama wajib berisi header. Kolom wajib: <code>kategori_slug</code>, <code>nama_indikator</code>,{' '}
           <code>tahun</code>, <code>nilai</code>. Kolom opsional: <code>triwulan</code> (default Tahunan),{' '}
-          <code>satuan</code>, <code>deskripsi_singkat</code>.
+          <code>satuan</code>, <code>kelompok</code>, <code>deskripsi_singkat</code>.
         </p>
         <p className="muted" style={{ marginTop: 8 }}>
-          Indikator dan tahun yang belum ada akan dibuat otomatis. Nilai kosong disimpan sebagai tanpa data, dan nilai
-          desimal didukung hingga 4 angka di belakang koma.
+          Indikator dan tahun yang belum ada akan dibuat otomatis. Nilai kosong atau tanda <code>-</code> disimpan
+          sebagai tanpa data (bukan 0), dan nilai desimal didukung hingga 4 angka di belakang koma.
         </p>
       </div>
 

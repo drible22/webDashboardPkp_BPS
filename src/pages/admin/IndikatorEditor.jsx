@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
-  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   CloudUpload,
@@ -30,10 +29,15 @@ const TRIWULAN_TABS = [
 
 // Pola input angka: opsional minus, opsional maks 4 angka desimal (titik/koma).
 const INPUT_PATTERN = /^-?\d*([.,]\d{0,4})?$/;
-// Toleransi pembandingan total Distribusi PDRB terhadap 100%.
-const TOTAL_TOLERANCE = 0.005;
 
-const EMPTY_FORM = { id: null, nama_indikator: '', satuan: '', deskripsi_singkat: '', urutan: '' };
+const EMPTY_FORM = {
+  id: null,
+  nama_indikator: '',
+  satuan: '',
+  kelompok: '',
+  deskripsi_singkat: '',
+  urutan: '',
+};
 
 function keyOf(subId, tahunId) {
   return `${subId}:${tahunId}`;
@@ -42,12 +46,6 @@ function keyOf(subId, tahunId) {
 function formatJam(date) {
   if (!date) return '';
   return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
-function angkaDari(raw) {
-  if (raw === undefined || raw === null || raw === '') return null;
-  const num = Number(String(raw).replace(',', '.'));
-  return Number.isFinite(num) ? num : null;
 }
 
 export default function IndikatorEditor() {
@@ -75,6 +73,7 @@ export default function IndikatorEditor() {
 
   const pendingRef = useRef(new Map());
   const timerRef = useRef(new Map());
+  const inputRefs = useRef(new Map());
 
   /* Samakan state tampilan dengan isi antrean (aman dibaca saat render). */
   const syncPending = useCallback(() => {
@@ -83,7 +82,6 @@ export default function IndikatorEditor() {
   }, []);
 
   const isTriwulanan = detail?.kategori?.slug === 'pdrb-triwulanan';
-  const isDistribusi = detail?.kategori?.slug === 'distribusi-pdrb';
   const activeTriwulan = isTriwulanan ? triwulan : 'Tahunan';
 
   /* ------------------------------- Muat data ------------------------------- */
@@ -251,7 +249,7 @@ export default function IndikatorEditor() {
   }
 
   const yearsAll = useMemo(
-    () => (detail?.tahunList || []).slice().sort((a, b) => b.tahun - a.tahun),
+    () => (detail?.tahunList || []).slice().sort((a, b) => a.tahun - b.tahun),
     [detail]
   );
   const years = useMemo(
@@ -259,26 +257,55 @@ export default function IndikatorEditor() {
     [yearsAll, yearFilter]
   );
   const subIndikator = useMemo(() => detail?.subIndikator || [], [detail]);
+  const daftarIndikator = useMemo(
+    () => subIndikator.map((sub) => sub.nama_indikator).join(' · '),
+    [subIndikator]
+  );
 
-  /* --- Total akumulasi real-time (khusus kategori Distribusi PDRB) --- */
-  const totals = useMemo(() => {
-    if (!isDistribusi) return [];
-    return yearsAll.map((tahun) => {
-      let total = 0;
-      let filled = 0;
-      subIndikator.forEach((sub) => {
-        const num = angkaDari(values[keyOf(sub.id, tahun.id)]);
-        if (num === null) return;
-        total += num;
-        filled += 1;
-      });
-      const lengkap = filled === subIndikator.length && subIndikator.length > 0;
-      const tepat = lengkap && Math.abs(total - 100) < TOTAL_TOLERANCE;
-      return { tahunId: tahun.id, tahun: tahun.tahun, total, filled, count: subIndikator.length, tepat };
+  /* Kelompokkan baris indikator per seksi `kelompok` (urutan tetap). */
+  const sections = useMemo(() => {
+    const groups = [];
+    subIndikator.forEach((sub, rowIdx) => {
+      const nama = sub.kelompok || '';
+      let last = groups[groups.length - 1];
+      if (!last || last.kelompok !== nama) {
+        last = { kelompok: nama, items: [] };
+        groups.push(last);
+      }
+      last.items.push({ sub, rowIdx });
     });
-  }, [isDistribusi, yearsAll, subIndikator, values]);
+    return groups;
+  }, [subIndikator]);
 
-  const adaTotalBermasalah = totals.some((t) => !t.tepat);
+  /* ---------------- Navigasi keyboard antar sel (spreadsheet) ---------------- */
+  function handleKeyDown(event, rowIdx, colIdx) {
+    let nextRow = rowIdx;
+    let nextCol = colIdx;
+    switch (event.key) {
+      case 'ArrowUp':
+        nextRow -= 1;
+        break;
+      case 'ArrowDown':
+      case 'Enter':
+        nextRow += 1;
+        break;
+      case 'ArrowLeft':
+        nextCol -= 1;
+        break;
+      case 'ArrowRight':
+        nextCol += 1;
+        break;
+      default:
+        return;
+    }
+    if (nextRow < 0 || nextRow >= subIndikator.length || nextCol < 0 || nextCol >= years.length) return;
+    event.preventDefault();
+    const target = inputRefs.current.get(keyOf(subIndikator[nextRow].id, years[nextCol].id));
+    if (target) {
+      target.focus();
+      target.select();
+    }
+  }
 
   /* ------------------- CRUD sub-indikator (kelola daftar) ------------------ */
   function resetForm() {
@@ -294,6 +321,7 @@ export default function IndikatorEditor() {
       id: sub.id,
       nama_indikator: sub.nama_indikator || '',
       satuan: sub.satuan || '',
+      kelompok: sub.kelompok || '',
       deskripsi_singkat: sub.deskripsi_singkat || '',
       urutan: sub.urutan ?? '',
     });
@@ -313,6 +341,7 @@ export default function IndikatorEditor() {
         await api.put(`/sub-indikator/${form.id}`, {
           nama_indikator: form.nama_indikator.trim(),
           satuan: form.satuan.trim(),
+          kelompok: form.kelompok.trim(),
           deskripsi_singkat: form.deskripsi_singkat.trim(),
           urutan: form.urutan === '' ? undefined : Number(form.urutan),
         });
@@ -322,6 +351,7 @@ export default function IndikatorEditor() {
           kategori_slug: slug,
           nama_indikator: form.nama_indikator.trim(),
           satuan: form.satuan.trim(),
+          kelompok: form.kelompok.trim(),
           deskripsi_singkat: form.deskripsi_singkat.trim(),
           urutan: form.urutan === '' ? undefined : Number(form.urutan),
         });
@@ -399,18 +429,20 @@ export default function IndikatorEditor() {
 
   return (
     <div className="admin-page">
-      <header className="admin-page-head">
-        <div>
+      <header className="card category-head">
+        <div className="category-head-main">
           <h2>{detail?.kategori?.nama_kategori || 'Indikator'}</h2>
-          <p className="muted">
-            {subIndikator.length} indikator · {yearsAll.length} tahun · Masukkan angka langsung pada tabel, perubahan
-            tersimpan otomatis.
+          <p className="category-head-list" title={daftarIndikator}>
+            {daftarIndikator || 'Belum ada indikator pada kategori ini.'}
           </p>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={muatData} title="Muat ulang dari server">
-          <RefreshCw size={15} />
-          Muat ulang
-        </button>
+        <div className="category-head-side">
+          <span className="badge badge-count">{subIndikator.length} Indikator</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={muatData} title="Muat ulang dari server">
+            <RefreshCw size={15} />
+            Muat ulang
+          </button>
+        </div>
       </header>
 
       <div className="editor-filters">
@@ -471,77 +503,66 @@ export default function IndikatorEditor() {
             <table className="matrix-table">
               <thead>
                 <tr>
-                  <th className="matrix-corner">Tahun</th>
-                  {subIndikator.map((sub) => (
-                    <th key={sub.id}>
-                      <span className="matrix-th-name">{sub.nama_indikator}</span>
-                      {sub.satuan ? <span className="matrix-th-unit">{sub.satuan}</span> : null}
+                  <th className="matrix-corner">Indikator</th>
+                  {years.map((tahun) => (
+                    <th key={tahun.id} className={`col-year${tahun.is_active ? ' is-current' : ''}`}>
+                      {tahun.tahun}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {years.map((tahun) => (
-                  <tr key={tahun.id} className={tahun.is_active ? 'is-current' : ''}>
-                    <th className="matrix-row-head">
-                      <span>{tahun.tahun}</span>
-                      {tahun.is_active ? <span className="badge badge-success">Aktif</span> : null}
-                    </th>
-                    {subIndikator.map((sub) => {
-                      const key = keyOf(sub.id, tahun.id);
-                      const menunggu = pendingKeys.has(key);
-                      return (
-                        <td key={key} className={menunggu ? 'is-pending' : ''}>
-                          <div className="matrix-input-group">
-                            <input
-                              className="matrix-input"
-                              type="text"
-                              inputMode="decimal"
-                              value={values[key] ?? ''}
-                              onChange={(event) => handleChange(sub.id, tahun.id, event.target.value)}
-                              placeholder="—"
-                              aria-label={`${sub.nama_indikator} ${tahun.tahun}`}
-                            />
-                            {sub.satuan ? <span className="matrix-input-unit">{sub.satuan}</span> : null}
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
+                {sections.map((section, sectionIdx) => (
+                  <Fragment key={section.kelompok || `section-${sectionIdx}`}>
+                    {section.kelompok ? (
+                      <tr className="matrix-section">
+                        <th className="matrix-section-head" scope="colgroup" colSpan={years.length + 1}>
+                          {section.kelompok}
+                        </th>
+                      </tr>
+                    ) : null}
+                    {section.items.map(({ sub, rowIdx }) => (
+                      <tr key={sub.id}>
+                        <th className="matrix-row-head" scope="row">
+                          <span className="row-head-name">{sub.nama_indikator}</span>
+                          {sub.deskripsi_singkat ? <span className="row-head-desc">{sub.deskripsi_singkat}</span> : null}
+                          <span className="unit-pill row-head-unit">{sub.satuan || '-'}</span>
+                        </th>
+                        {years.map((tahun, colIdx) => {
+                          const key = keyOf(sub.id, tahun.id);
+                          const menunggu = pendingKeys.has(key);
+                          return (
+                            <td
+                              key={key}
+                              className={`col-year${menunggu ? ' is-pending' : ''}${
+                                tahun.is_active ? ' is-current' : ''
+                              }`}
+                            >
+                              <input
+                                ref={(el) => {
+                                  if (el) inputRefs.current.set(key, el);
+                                  else inputRefs.current.delete(key);
+                                }}
+                                className="matrix-input"
+                                type="text"
+                                inputMode="decimal"
+                                value={values[key] ?? ''}
+                                onChange={(event) => handleChange(sub.id, tahun.id, event.target.value)}
+                                onKeyDown={(event) => handleKeyDown(event, rowIdx, colIdx)}
+                                onFocus={(event) => event.target.select()}
+                                placeholder="-"
+                                aria-label={`${sub.nama_indikator} ${tahun.tahun}`}
+                              />
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
-      )}
-
-      {isDistribusi && subIndikator.length > 0 && (
-        <div className="card total-panel">
-          <div className="total-panel-head">
-            <h3>Total Akumulasi Distribusi PDRB</h3>
-            <span className="muted">Idealnya 100% untuk setiap tahun</span>
-          </div>
-          <div className="total-chips">
-            {totals.map((item) => (
-              <div key={item.tahunId} className={`total-chip tone-${item.tepat ? 'ok' : 'warn'}`}>
-                <span className="total-year">{item.tahun}</span>
-                <span className="total-value">{item.total.toFixed(2)}%</span>
-                <span className="total-note">
-                  {item.tepat
-                    ? 'Tepat 100%'
-                    : item.filled < item.count
-                      ? `${item.filled}/${item.count} terisi`
-                      : '≠ 100%'}
-                </span>
-              </div>
-            ))}
-          </div>
-          {adaTotalBermasalah && (
-            <p className="total-warn">
-              <AlertTriangle size={14} />
-              Total akumulasi pada tahun bertanda kuning belum tepat 100%. Periksa kembali nilai ke-17 sektor.
-            </p>
-          )}
         </div>
       )}
 
@@ -615,6 +636,16 @@ export default function IndikatorEditor() {
                 </label>
               </div>
               <label>
+                Kelompok / seksi <span className="muted">(opsional)</span>
+                <input
+                  type="text"
+                  value={form.kelompok}
+                  maxLength={150}
+                  placeholder="mis. Nilai PDRB Triwulanan Atas Dasar Harga Berlaku"
+                  onChange={(event) => setForm((prev) => ({ ...prev, kelompok: event.target.value }))}
+                />
+              </label>
+              <label>
                 Deskripsi singkat
                 <input
                   type="text"
@@ -643,6 +674,7 @@ export default function IndikatorEditor() {
                   <div className="manage-item-info">
                     <strong>{sub.nama_indikator}</strong>
                     <span className="unit-pill">{sub.satuan || 'tanpa satuan'}</span>
+                    {sub.kelompok ? <span className="manage-item-group">{sub.kelompok}</span> : null}
                     <span className="manage-item-order">#{sub.urutan}</span>
                   </div>
                   <div className="manage-item-actions">

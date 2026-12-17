@@ -24,7 +24,7 @@ router.get('/indikator/master', verifyToken, async (_req, res) => {
       'SELECT id, slug, nama_kategori, penjelasan, urutan FROM kategori_indikator ORDER BY urutan ASC, id ASC'
     );
     const [subRows] = await pool.execute(
-      `SELECT id, kategori_id, nama_indikator, deskripsi_singkat, satuan, urutan
+      `SELECT id, kategori_id, nama_indikator, deskripsi_singkat, satuan, kelompok, urutan
          FROM sub_indikator
         ORDER BY kategori_id ASC, urutan ASC, id ASC`
     );
@@ -69,7 +69,7 @@ router.get(
       }
 
       const [subIndikator] = await pool.execute(
-        `SELECT id, nama_indikator, deskripsi_singkat, satuan, urutan
+        `SELECT id, nama_indikator, deskripsi_singkat, satuan, kelompok, urutan
            FROM sub_indikator
           WHERE kategori_id = ?
           ORDER BY urutan ASC, id ASC`,
@@ -265,6 +265,7 @@ router.post(
       .withMessage('Nama indikator wajib diisi (maks 200 karakter).'),
     body('satuan').optional({ nullable: true }).isString().isLength({ max: 50 }),
     body('deskripsi_singkat').optional({ nullable: true }).isString().isLength({ max: 255 }),
+    body('kelompok').optional({ nullable: true }).isString().isLength({ max: 150 }),
     body('urutan').optional().isInt({ min: 0, max: 9999 }).withMessage('Urutan harus bilangan bulat.'),
   ],
   validateRequest,
@@ -273,6 +274,7 @@ router.post(
     const namaIndikator = sanitizeText(req.body.nama_indikator, 200);
     const satuan = req.body.satuan ? sanitizeText(req.body.satuan, 50) : null;
     const deskripsi = req.body.deskripsi_singkat ? sanitizeText(req.body.deskripsi_singkat, 255) : null;
+    const kelompok = req.body.kelompok ? sanitizeText(req.body.kelompok, 150) : null;
 
     if (!namaIndikator) {
       return res.status(400).json({ message: 'Nama indikator wajib diisi.' });
@@ -298,9 +300,9 @@ router.post(
       }
 
       const [result] = await pool.execute(
-        `INSERT INTO sub_indikator (kategori_id, nama_indikator, deskripsi_singkat, satuan, urutan)
-         VALUES (?, ?, ?, ?, ?)`,
-        [kategoriId, namaIndikator, deskripsi, satuan, urutan]
+        `INSERT INTO sub_indikator (kategori_id, nama_indikator, deskripsi_singkat, satuan, kelompok, urutan)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [kategoriId, namaIndikator, deskripsi, satuan, kelompok, urutan]
       );
 
       await recordAudit({
@@ -318,6 +320,7 @@ router.post(
           nama_indikator: namaIndikator,
           deskripsi_singkat: deskripsi,
           satuan,
+          kelompok,
           urutan,
         },
       });
@@ -330,7 +333,7 @@ router.post(
 
 /**
  * PUT /api/sub-indikator/:id  (PROTECTED JWT)
- * Memperbarui nama/satuan/deskripsi/urutan sebuah indikator.
+ * Memperbarui nama/satuan/deskripsi/kelompok/urutan sebuah indikator.
  */
 router.put(
   '/sub-indikator/:id',
@@ -340,6 +343,7 @@ router.put(
     body('nama_indikator').optional().trim().isLength({ min: 1, max: 200 }),
     body('satuan').optional({ nullable: true }).isString().isLength({ max: 50 }),
     body('deskripsi_singkat').optional({ nullable: true }).isString().isLength({ max: 255 }),
+    body('kelompok').optional({ nullable: true }).isString().isLength({ max: 150 }),
     body('urutan').optional().isInt({ min: 0, max: 9999 }).withMessage('Urutan harus bilangan bulat.'),
   ],
   validateRequest,
@@ -348,7 +352,7 @@ router.put(
 
     try {
       const [rows] = await pool.execute(
-        'SELECT id, nama_indikator, deskripsi_singkat, satuan, urutan FROM sub_indikator WHERE id = ? LIMIT 1',
+        'SELECT id, nama_indikator, deskripsi_singkat, satuan, kelompok, urutan FROM sub_indikator WHERE id = ? LIMIT 1',
         [id]
       );
       if (rows.length === 0) {
@@ -368,6 +372,10 @@ router.put(
         req.body.deskripsi_singkat !== undefined
           ? (req.body.deskripsi_singkat ? sanitizeText(req.body.deskripsi_singkat, 255) : null)
           : current.deskripsi_singkat;
+      const kelompok =
+        req.body.kelompok !== undefined
+          ? (req.body.kelompok ? sanitizeText(req.body.kelompok, 150) : null)
+          : current.kelompok;
       const urutan = req.body.urutan !== undefined ? Number(req.body.urutan) : current.urutan;
 
       if (!nama) {
@@ -375,8 +383,8 @@ router.put(
       }
 
       await pool.execute(
-        'UPDATE sub_indikator SET nama_indikator = ?, deskripsi_singkat = ?, satuan = ?, urutan = ? WHERE id = ?',
-        [nama, deskripsi, satuan, urutan, id]
+        'UPDATE sub_indikator SET nama_indikator = ?, deskripsi_singkat = ?, satuan = ?, kelompok = ?, urutan = ? WHERE id = ?',
+        [nama, deskripsi, satuan, kelompok, urutan, id]
       );
 
       await recordAudit({
@@ -388,7 +396,7 @@ router.put(
 
       return res.json({
         message: 'Indikator berhasil diperbarui.',
-        data: { id, nama_indikator: nama, deskripsi_singkat: deskripsi, satuan, urutan },
+        data: { id, nama_indikator: nama, deskripsi_singkat: deskripsi, satuan, kelompok, urutan },
       });
     } catch (error) {
       console.error('[indikator] ubah sub error:', error.message);

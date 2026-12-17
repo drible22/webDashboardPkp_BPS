@@ -63,6 +63,7 @@ CREATE TABLE `sub_indikator` (
   `nama_indikator`   VARCHAR(200) NOT NULL,
   `deskripsi_singkat` VARCHAR(255) NULL,
   `satuan`           VARCHAR(50)  NULL,
+  `kelompok`         VARCHAR(150) NULL COMMENT 'Nama seksi/grup tampilan (mis. 3 kelompok PDRB Triwulanan)',
   `urutan`           INT          NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_sub_kategori` (`kategori_id`),
@@ -158,8 +159,8 @@ INSERT INTO `kategori_indikator` (`slug`, `nama_kategori`, `penjelasan`, `urutan
 ('laju-sektoral',     'Laju Sektoral',       'Laju pertumbuhan masing-masing sektor ekonomi sebagai gambaran dinamika sektoral daerah.', 8),
 ('pdrb-triwulanan',   'PDRB Triwulanan',     'Nilai PDRB per triwulan (Q1-Q4) yang menggambarkan pola musiman dan kinerja ekonomi antar triwulan.', 9);
 
--- --- sub_indikator: 8 Kategori Utama / 67 Indikator ------------------------
--- (Kategori 1-8. Kategori 9 PDRB Triwulanan mengikuti di bawah.)
+-- --- sub_indikator: 8 Kategori Utama (67) + PDRB Triwulanan (90) -----------
+-- (Kategori 1-8. Kategori 9 PDRB Triwulanan - 3 kelompok / 90 indikator mengikuti di bawah.)
 -- Untuk memuat ulang data master ini tanpa membangun ulang seluruh skema,
 -- jalankan: mysql -u root dashboard_pkp < backend/seed_indikator.sql
 
@@ -254,10 +255,106 @@ INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat
 (8, 'Jasa Kesehatan dan Kegiatan Sosial',                            'Laju pertumbuhan sektor jasa kesehatan dan kegiatan sosial',   '%', 16),
 (8, 'Jasa Lainnya',                                                  'Laju pertumbuhan sektor jasa lainnya',                         '%', 17);
 
--- Kategori 9: PDRB Triwulanan (2 indikator, tetap)
-INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `urutan`) VALUES
-(9, 'PDRB Triwulanan ADHB', 'PDRB triwulanan atas dasar harga berlaku', 'Juta Rupiah', 1),
-(9, 'PDRB Triwulanan ADHK', 'PDRB triwulanan atas dasar harga konstan','Juta Rupiah', 2);
+-- Kategori 9: PDRB Triwulanan - 3 kelompok utama / 90 indikator ------------
+-- Mengikuti format BPS: 17 Lapangan Usaha (A..R,S,T,U) + baris agregat
+-- "Produk Domestik Regional Bruto" pada setiap kelompok.
+--   Kelompok 1: Laju Pertumbuhan PDRB Triwulanan ADHK (2010=100) - Persen (%)
+--               memuat metrik q-to-q, y-on-y, c-to-c (18 x 3 = 54 baris)
+--   Kelompok 2: Nilai PDRB Triwulanan ADHK (2010=100)  - Milyar Rupiah (18)
+--   Kelompok 3: Nilai PDRB Triwulanan ADHB             - Milyar Rupiah (18)
+SET @k9 := (SELECT id FROM kategori_indikator WHERE slug = 'pdrb-triwulanan');
+
+-- Kelompok 1: Laju Pertumbuhan (q-to-q, y-on-y, c-to-c)
+INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `kelompok`, `urutan`)
+SELECT @k9,
+       CONCAT(lu.nama, ' — ', m.metrik),
+       CONCAT('Laju pertumbuhan ', m.metrik, ' lapangan usaha ', lu.nama),
+       'Persen (%)',
+       'Laju Pertumbuhan PDRB Triwulanan Atas Dasar Harga Konstan (2010=100)',
+       (lu.ord - 1) * 3 + m.ord
+  FROM (
+    SELECT 1 AS ord, 'A. Pertanian, Kehutanan dan Perikanan' AS nama UNION ALL
+    SELECT 2, 'B. Pertambangan dan Penggalian' UNION ALL
+    SELECT 3, 'C. Industri Pengolahan' UNION ALL
+    SELECT 4, 'D. Pengadaan Listrik dan Gas' UNION ALL
+    SELECT 5, 'E. Pengadaan Air, Pengelolaan Sampah, Limbah dan Daur Ulang' UNION ALL
+    SELECT 6, 'F. Konstruksi' UNION ALL
+    SELECT 7, 'G. Perdagangan Besar dan Eceran, Reparasi Mobil dan Sepeda Motor' UNION ALL
+    SELECT 8, 'H. Transportasi dan Pergudangan' UNION ALL
+    SELECT 9, 'I. Penyediaan Akomodasi dan Makan Minum' UNION ALL
+    SELECT 10, 'J. Informasi dan Komunikasi' UNION ALL
+    SELECT 11, 'K. Jasa Keuangan dan Asuransi' UNION ALL
+    SELECT 12, 'L. Real Estat' UNION ALL
+    SELECT 13, 'M,N. Jasa Perusahaan' UNION ALL
+    SELECT 14, 'O. Administrasi Pemerintahan, Pertahanan dan Jaminan Sosial Wajib' UNION ALL
+    SELECT 15, 'P. Jasa Pendidikan' UNION ALL
+    SELECT 16, 'Q. Jasa Kesehatan dan Kegiatan Sosial' UNION ALL
+    SELECT 17, 'R,S,T,U. Jasa Lainnya' UNION ALL
+    SELECT 18, 'Produk Domestik Regional Bruto'
+  ) AS lu
+  CROSS JOIN (
+    SELECT 1 AS ord, 'q-to-q' AS metrik UNION ALL
+    SELECT 2, 'y-on-y' UNION ALL
+    SELECT 3, 'c-to-c'
+  ) AS m;
+
+-- Kelompok 2: Nilai PDRB Triwulanan ADHK (2010=100)
+INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `kelompok`, `urutan`)
+SELECT @k9,
+       lu.nama,
+       CONCAT('Nilai PDRB triwulanan ADHK (2010=100) lapangan usaha ', lu.nama),
+       'Milyar Rupiah',
+       'Nilai PDRB Triwulanan Atas Dasar Harga Konstan (2010=100)',
+       54 + lu.ord
+  FROM (
+    SELECT 1 AS ord, 'A. Pertanian, Kehutanan dan Perikanan' AS nama UNION ALL
+    SELECT 2, 'B. Pertambangan dan Penggalian' UNION ALL
+    SELECT 3, 'C. Industri Pengolahan' UNION ALL
+    SELECT 4, 'D. Pengadaan Listrik dan Gas' UNION ALL
+    SELECT 5, 'E. Pengadaan Air, Pengelolaan Sampah, Limbah dan Daur Ulang' UNION ALL
+    SELECT 6, 'F. Konstruksi' UNION ALL
+    SELECT 7, 'G. Perdagangan Besar dan Eceran, Reparasi Mobil dan Sepeda Motor' UNION ALL
+    SELECT 8, 'H. Transportasi dan Pergudangan' UNION ALL
+    SELECT 9, 'I. Penyediaan Akomodasi dan Makan Minum' UNION ALL
+    SELECT 10, 'J. Informasi dan Komunikasi' UNION ALL
+    SELECT 11, 'K. Jasa Keuangan dan Asuransi' UNION ALL
+    SELECT 12, 'L. Real Estat' UNION ALL
+    SELECT 13, 'M,N. Jasa Perusahaan' UNION ALL
+    SELECT 14, 'O. Administrasi Pemerintahan, Pertahanan dan Jaminan Sosial Wajib' UNION ALL
+    SELECT 15, 'P. Jasa Pendidikan' UNION ALL
+    SELECT 16, 'Q. Jasa Kesehatan dan Kegiatan Sosial' UNION ALL
+    SELECT 17, 'R,S,T,U. Jasa Lainnya' UNION ALL
+    SELECT 18, 'Produk Domestik Regional Bruto'
+  ) AS lu;
+
+-- Kelompok 3: Nilai PDRB Triwulanan ADHB
+INSERT INTO `sub_indikator` (`kategori_id`, `nama_indikator`, `deskripsi_singkat`, `satuan`, `kelompok`, `urutan`)
+SELECT @k9,
+       lu.nama,
+       CONCAT('Nilai PDRB triwulanan ADHB lapangan usaha ', lu.nama),
+       'Milyar Rupiah',
+       'Nilai PDRB Triwulanan Atas Dasar Harga Berlaku',
+       72 + lu.ord
+  FROM (
+    SELECT 1 AS ord, 'A. Pertanian, Kehutanan dan Perikanan' AS nama UNION ALL
+    SELECT 2, 'B. Pertambangan dan Penggalian' UNION ALL
+    SELECT 3, 'C. Industri Pengolahan' UNION ALL
+    SELECT 4, 'D. Pengadaan Listrik dan Gas' UNION ALL
+    SELECT 5, 'E. Pengadaan Air, Pengelolaan Sampah, Limbah dan Daur Ulang' UNION ALL
+    SELECT 6, 'F. Konstruksi' UNION ALL
+    SELECT 7, 'G. Perdagangan Besar dan Eceran, Reparasi Mobil dan Sepeda Motor' UNION ALL
+    SELECT 8, 'H. Transportasi dan Pergudangan' UNION ALL
+    SELECT 9, 'I. Penyediaan Akomodasi dan Makan Minum' UNION ALL
+    SELECT 10, 'J. Informasi dan Komunikasi' UNION ALL
+    SELECT 11, 'K. Jasa Keuangan dan Asuransi' UNION ALL
+    SELECT 12, 'L. Real Estat' UNION ALL
+    SELECT 13, 'M,N. Jasa Perusahaan' UNION ALL
+    SELECT 14, 'O. Administrasi Pemerintahan, Pertahanan dan Jaminan Sosial Wajib' UNION ALL
+    SELECT 15, 'P. Jasa Pendidikan' UNION ALL
+    SELECT 16, 'Q. Jasa Kesehatan dan Kegiatan Sosial' UNION ALL
+    SELECT 17, 'R,S,T,U. Jasa Lainnya' UNION ALL
+    SELECT 18, 'Produk Domestik Regional Bruto'
+  ) AS lu;
 
 -- --- tahun_data: 2014 - 2026 ----------------------------------------------
 INSERT INTO `tahun_data` (`tahun`, `is_active`) VALUES
@@ -353,23 +450,26 @@ JOIN (
 ) v ON v.tahun = t.`tahun`
 WHERE s.`kategori_id` = 1 AND s.`urutan` = 4;
 
--- --- nilai_indikator: contoh PDRB Triwulanan (Q1 - Q4) ---------------------
+-- --- nilai_indikator: contoh PDRB Triwulanan ADHK (Q1 - Q4) ----------------
+-- Contoh untuk lapangan usaha "A. Pertanian..." (kelompok 2, urutan 55), Milyar Rupiah.
 INSERT INTO `nilai_indikator` (`sub_indikator_id`, `tahun_id`, `triwulan`, `nilai`)
 SELECT s.`id`, t.`id`, v.`triwulan`, v.`nilai`
 FROM `sub_indikator` s
 JOIN `tahun_data` t
 JOIN (
-  SELECT 2024 AS tahun, 'Q1' AS triwulan, 5620000.00 AS nilai UNION ALL
-  SELECT 2024, 'Q2', 5890000.00 UNION ALL
-  SELECT 2024, 'Q3', 6010000.00 UNION ALL
-  SELECT 2024, 'Q4', 5960000.00 UNION ALL
-  SELECT 2025, 'Q1', 6120000.00 UNION ALL
-  SELECT 2025, 'Q2', 6380000.00 UNION ALL
-  SELECT 2025, 'Q3', 6540000.00 UNION ALL
-  SELECT 2025, 'Q4', 6470000.00 UNION ALL
-  SELECT 2026, 'Q1', 6690000.00
+  SELECT 2024 AS tahun, 'Q1' AS triwulan, 1150.00 AS nilai UNION ALL
+  SELECT 2024, 'Q2', 1180.00 UNION ALL
+  SELECT 2024, 'Q3', 1210.00 UNION ALL
+  SELECT 2024, 'Q4', 1240.00 UNION ALL
+  SELECT 2025, 'Q1', 1280.00 UNION ALL
+  SELECT 2025, 'Q2', 1310.00 UNION ALL
+  SELECT 2025, 'Q3', 1345.00 UNION ALL
+  SELECT 2025, 'Q4', 1370.00 UNION ALL
+  SELECT 2026, 'Q1', 1410.00
 ) v ON v.tahun = t.`tahun`
-WHERE s.`kategori_id` = 9 AND s.`urutan` = 1;
+WHERE s.`kategori_id` = 9
+  AND s.`kelompok` = 'Nilai PDRB Triwulanan Atas Dasar Harga Konstan (2010=100)'
+  AND s.`urutan` = 55;
 
 -- --- indicator_guides: contoh panduan indikator lintas kategori ------------
 INSERT INTO `indicator_guides`
@@ -441,7 +541,19 @@ INSERT INTO `indicator_guides`
 ('laju-sektoral', 'Laju Pertumbuhan Sektor Pertanian', 'LP Pertanian', '%',
   'Pertumbuhan nilai tambah sektor pertanian atas dasar harga konstan dibandingkan tahun sebelumnya.',
   'LP Sektor = ((NTB Sektor t − NTB Sektor t-1) / NTB Sektor t-1) × 100',
-  'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 1);
+  'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 1),
+('pdrb-triwulanan', 'Laju Pertumbuhan PDRB Triwulanan Atas Dasar Harga Konstan (2010=100)', 'Laju TW ADHK', 'Persen (%)',
+  'Persentase perubahan PDRB triwulanan ADHK (tahun dasar 2010) per triwulan, memuat tiga metrik: q-to-q (terhadap triwulan sebelumnya), y-on-y (terhadap triwulan yang sama tahun sebelumnya), dan c-to-c (kumulatif terhadap periode kumulatif yang sama tahun sebelumnya). Memuat 17 Lapangan Usaha (A s.d. R,S,T,U) dan baris agregat Produk Domestik Regional Bruto.',
+  'q-to-q = ((NTB_t − NTB_t-1) / NTB_t-1) × 100 ; y-on-y = ((NTB_t − NTB_t-4) / NTB_t-4) × 100 ; c-to-c dihitung atas nilai kumulatif',
+  'BPS Kota Pangkal Pinang - Publikasi PDRB Triwulanan', 1),
+('pdrb-triwulanan', 'Nilai PDRB Triwulanan Atas Dasar Harga Konstan (2010=100)', 'Nilai TW ADHK', 'Milyar Rupiah',
+  'Nilai tambah bruto seluruh lapangan usaha per triwulan yang dinilai dengan harga tahun dasar 2010, memuat Triwulan I s.d. Triwulan IV dan nilai Tahunan untuk 17 Lapangan Usaha (A s.d. R,S,T,U) serta baris agregat Produk Domestik Regional Bruto.',
+  'Nilai TW ADHK = Σ (Output lapangan usaha × Harga tahun dasar 2010)',
+  'BPS Kota Pangkal Pinang - Publikasi PDRB Triwulanan', 2),
+('pdrb-triwulanan', 'Nilai PDRB Triwulanan Atas Dasar Harga Berlaku (ADHB)', 'Nilai TW ADHB', 'Milyar Rupiah',
+  'Nilai tambah bruto seluruh lapangan usaha per triwulan yang dinilai dengan harga berlaku pada tahun berjalan, memuat Triwulan I s.d. Triwulan IV dan nilai Tahunan untuk 17 Lapangan Usaha (A s.d. R,S,T,U) serta baris agregat Produk Domestik Regional Bruto.',
+  'Nilai TW ADHB = Σ Nilai Tambah Bruto lapangan usaha (harga berlaku)',
+  'BPS Kota Pangkal Pinang - Publikasi PDRB Triwulanan', 3);
 
 -- ============================================================================
 --  Selesai. Login default: admin / Admin@2026!
