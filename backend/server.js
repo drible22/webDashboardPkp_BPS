@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
 
 import { testConnection } from './config/db.js';
 import authRoutes from './routes/auth.js';
@@ -54,18 +55,45 @@ app.use(
 );
 
 // ---------------------------------------------------------------------------
-// 3. Body parser dengan batas 1MB (mencegah payload besar)
+// 3. Body parser dengan batas 1MB (mencegah payload besar).
+//    Khusus endpoint restore backup JSON dipakai batas lebih besar karena
+//    berkas backup dapat memuat ribuan baris nilai indikator.
 // ---------------------------------------------------------------------------
-app.use(express.json({ limit: '1mb' }));
+const jsonParserKecil = express.json({ limit: '1mb' });
+const jsonParserBesar = express.json({ limit: '25mb' });
+
+app.use((req, res, next) => {
+  const parser =
+    req.method === 'POST' && req.path === '/api/backup/restore' ? jsonParserBesar : jsonParserKecil;
+  return parser(req, res, next);
+});
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
 // ---------------------------------------------------------------------------
 // 4. Rate limiting
 // ---------------------------------------------------------------------------
-// Umum: maksimal 100 request / 15 menit per IP.
+/**
+ * Cek apakah request membawa token JWT yang valid.
+ * Dipakai agar sesi Admin yang sudah login mendapat batas request jauh lebih
+ * longgar (tidak terkena HTTP 429 hanya karena berpindah-pindah menu),
+ * sementara request anonim tetap dibatasi ketat.
+ */
+function sesiTerautentikasi(req) {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  if (!scheme || scheme.toLowerCase() !== 'bearer' || !token) return false;
+  try {
+    jwt.verify(token, process.env.JWT_SECRET, { issuer: 'dashboard-pkp', algorithms: ['HS256'] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Umum: 120 request / 15 menit per IP untuk anonim,
+//       10000 request / 15 menit untuk sesi yang sudah login.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: (req) => (sesiTerautentikasi(req) ? 10000 : 120),
   standardHeaders: true,
   legacyHeaders: false,
   validate: false,

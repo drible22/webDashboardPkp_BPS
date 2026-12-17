@@ -2,10 +2,12 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
+  CalendarRange,
   CheckCircle2,
   ChevronDown,
+  Clock,
   CloudUpload,
-  Filter,
+  Database,
   Info,
   Loader2,
   Pencil,
@@ -18,13 +20,22 @@ import {
 
 import api, { getErrorMessage } from '../../api/axios.js';
 
-const DEBOUNCE_MS = 1000;
 const TRIWULAN_TABS = [
   { value: 'Tahunan', label: 'Tahunan' },
   { value: 'Q1', label: 'Q1' },
   { value: 'Q2', label: 'Q2' },
   { value: 'Q3', label: 'Q3' },
   { value: 'Q4', label: 'Q4' },
+];
+
+// Pilihan interval auto-save (jeda sebelum perubahan sel dikirim ke server).
+const INTERVAL_OPTIONS = [
+  { value: 1000, label: '1 detik' },
+  { value: 5000, label: '5 detik' },
+  { value: 30000, label: '30 detik' },
+  { value: 60000, label: '1 menit' },
+  { value: 120000, label: '2 menit' },
+  { value: 300000, label: '5 menit' },
 ];
 
 // Pola input angka: opsional minus, opsional maks 4 angka desimal (titik/koma).
@@ -56,6 +67,7 @@ export default function IndikatorEditor() {
   const [error, setError] = useState('');
   const [triwulan, setTriwulan] = useState('Tahunan');
   const [yearFilter, setYearFilter] = useState('all');
+  const [saveInterval, setSaveInterval] = useState(1000);
 
   const [values, setValues] = useState({});
   const [status, setStatus] = useState('idle'); // idle | dirty | saving | saved | error
@@ -208,11 +220,11 @@ export default function IndikatorEditor() {
 
       const existing = timerRef.current.get(key);
       if (existing) clearTimeout(existing);
-      timerRef.current.set(key, setTimeout(() => flushOne(key), DEBOUNCE_MS));
+      timerRef.current.set(key, setTimeout(() => flushOne(key), saveInterval));
 
       setStatus('dirty');
     },
-    [activeTriwulan, flushOne, syncPending]
+    [activeTriwulan, flushOne, saveInterval, syncPending]
   );
 
   /* --------- Peringatan & flush senyap saat meninggalkan halaman --------- */
@@ -256,11 +268,19 @@ export default function IndikatorEditor() {
     () => (yearFilter === 'all' ? yearsAll : yearsAll.filter((y) => String(y.id) === yearFilter)),
     [yearsAll, yearFilter]
   );
-  const subIndikator = useMemo(() => detail?.subIndikator || [], [detail]);
-  const daftarIndikator = useMemo(
-    () => subIndikator.map((sub) => sub.nama_indikator).join(' · '),
-    [subIndikator]
+  /* Rentang tahun (mis. 2014–2026) + jumlah tahun, dipakai kartu ringkasan. */
+  const rentangTahun = useMemo(() => {
+    if (yearsAll.length === 0) return { teks: '—', jumlah: 0 };
+    const awal = yearsAll[0].tahun;
+    const akhir = yearsAll[yearsAll.length - 1].tahun;
+    return { teks: awal === akhir ? `${awal}` : `${awal}–${akhir}`, jumlah: yearsAll.length };
+  }, [yearsAll]);
+  /* Label interval auto-save aktif (untuk teks status). */
+  const saveIntervalLabel = useMemo(
+    () => INTERVAL_OPTIONS.find((opt) => opt.value === saveInterval)?.label || '1 detik',
+    [saveInterval]
   );
+  const subIndikator = useMemo(() => detail?.subIndikator || [], [detail]);
 
   /* Kelompokkan baris indikator per seksi `kelompok` (urutan tetap). */
   const sections = useMemo(() => {
@@ -387,7 +407,7 @@ export default function IndikatorEditor() {
       case 'dirty':
         return {
           icon: <CloudUpload size={15} />,
-          text: `${pendingCount} perubahan menunggu disimpan (auto-save 1 detik)…`,
+          text: `${pendingCount} perubahan menunggu disimpan (auto-save ${saveIntervalLabel})…`,
           tone: 'dirty',
         };
       case 'saved':
@@ -401,7 +421,7 @@ export default function IndikatorEditor() {
       default:
         return { icon: <CheckCircle2 size={15} />, text: 'Tersinkron dengan server', tone: 'idle' };
     }
-  }, [status, pendingCount, lastSavedAt, saveError]);
+  }, [status, pendingCount, lastSavedAt, saveError, saveIntervalLabel]);
 
   if (loading) {
     return (
@@ -429,67 +449,118 @@ export default function IndikatorEditor() {
 
   return (
     <div className="admin-page">
-      <header className="card category-head">
-        <div className="category-head-main">
-          <h2>{detail?.kategori?.nama_kategori || 'Indikator'}</h2>
-          <p className="category-head-list" title={daftarIndikator}>
-            {daftarIndikator || 'Belum ada indikator pada kategori ini.'}
-          </p>
+      {/* Tingkat 1 — Header utama halaman + aksi global */}
+      <header className="admin-page-head editor-page-head">
+        <div className="editor-page-head-main">
+          <h2>Editor Database</h2>
         </div>
-        <div className="category-head-side">
-          <span className="badge badge-count">{subIndikator.length} Indikator</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={muatData} title="Muat ulang dari server">
+        <div className="admin-page-head-actions">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={muatData}
+            title="Muat ulang data dari server"
+          >
             <RefreshCw size={15} />
             Muat ulang
+          </button>
+          <button
+            type="button"
+            className="btn btn-success btn-sm"
+            onClick={simpanSekarang}
+            disabled={status === 'saving' || (pendingCount === 0 && status !== 'dirty')}
+          >
+            <Save size={15} />
+            Simpan Semua
           </button>
         </div>
       </header>
 
-      <div className="editor-filters">
-        {isTriwulanan && (
-          <div className="segmented tab-segmented" role="group" aria-label="Pilih triwulan">
-            {TRIWULAN_TABS.map((tab) => (
-              <button
-                key={tab.value}
-                type="button"
-                className={tab.value === triwulan ? 'is-active' : ''}
-                onClick={() => gantiTriwulan(tab.value)}
-              >
-                {tab.label}
-              </button>
-            ))}
+      {/* Tingkat 2 — Kartu ringkasan statistik */}
+      <div className="editor-stats">
+        <div className="stat-card">
+          <span className="stat-icon">
+            <Database size={16} />
+          </span>
+          <div className="stat-body">
+            <strong className="stat-value">{subIndikator.length}</strong>
+            <span className="stat-label">Total Indikator</span>
           </div>
-        )}
+        </div>
 
-        <label className="filter-field">
-          <Filter size={14} />
-          <span>Tahun</span>
-          <select value={yearFilter} onChange={(event) => setYearFilter(event.target.value)}>
-            <option value="all">Semua tahun ({yearsAll.length})</option>
-            {yearsAll.map((tahun) => (
-              <option key={tahun.id} value={String(tahun.id)}>
-                {tahun.tahun}
-                {tahun.is_active ? ' (aktif)' : ''}
+        <label className="stat-card stat-card-filter" title="Klik untuk memfilter tahun">
+          <span className="stat-icon">
+            <CalendarRange size={16} />
+          </span>
+          <div className="stat-body">
+            <select
+              className="stat-select"
+              value={yearFilter}
+              onChange={(event) => setYearFilter(event.target.value)}
+              aria-label="Filter tahun"
+            >
+              <option value="all">
+                {rentangTahun.teks} ({rentangTahun.jumlah})
               </option>
-            ))}
-          </select>
+              {yearsAll.map((tahun) => (
+                <option key={tahun.id} value={String(tahun.id)}>
+                  {tahun.tahun}
+                  {tahun.is_active ? ' (aktif)' : ''}
+                </option>
+              ))}
+            </select>
+            <span className="stat-label">Rentang Tahun</span>
+          </div>
         </label>
+
+        <div className={`stat-card${pendingCount > 0 ? ' is-dirty' : ''}`}>
+          <span className="stat-icon">
+            <Pencil size={16} />
+          </span>
+          <div className="stat-body">
+            <strong className="stat-value">{pendingCount}</strong>
+            <span className="stat-label">Belum Disimpan</span>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <span className="stat-icon">
+            <Clock size={16} />
+          </span>
+          <div className="stat-body">
+            <strong className="stat-value">{lastSavedAt ? formatJam(lastSavedAt) : '—'}</strong>
+            <span className="stat-label">Terakhir Disimpan</span>
+          </div>
+        </div>
       </div>
 
-      <div className={`editor-toolbar card tone-${statusInfo.tone}`}>
+      {/* Tingkat 3 — Bar status auto-save & simpan cepat */}
+      <div className={`editor-actionbar tone-${statusInfo.tone}`}>
         <span className="editor-status">
           {statusInfo.icon}
-          <span>{statusInfo.text}</span>
+          <span>AUTO-SAVE: {statusInfo.text}</span>
         </span>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={simpanSekarang}
-          disabled={status === 'saving' || (pendingCount === 0 && status !== 'dirty')}
-        >
-          <Save size={15} />
-          Simpan Sekarang
-        </button>
+        <div className="editor-actionbar-actions">
+          <label className="filter-field filter-field-sm">
+            <span>Simpan dalam</span>
+            <select value={saveInterval} onChange={(event) => setSaveInterval(Number(event.target.value))}>
+              {INTERVAL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={simpanSekarang}
+            disabled={status === 'saving' || (pendingCount === 0 && status !== 'dirty')}
+          >
+            <Save size={15} />
+            Simpan Sekarang
+          </button>
+        </div>
       </div>
 
       {subIndikator.length === 0 ? (
@@ -499,6 +570,29 @@ export default function IndikatorEditor() {
         </div>
       ) : (
         <div className="matrix-card card">
+          {/* Tingkat 4 — Kepala card tabel: judul kategori + daftar + tab triwulan */}
+          <div className="matrix-card-head">
+            <div className="matrix-card-head-main">
+              <h3>{detail?.kategori?.nama_kategori || 'Indikator'}</h3>
+            </div>
+            <div className="matrix-card-head-side">
+              {isTriwulanan && (
+                <div className="segmented tab-segmented" role="group" aria-label="Pilih triwulan">
+                  {TRIWULAN_TABS.map((tab) => (
+                    <button
+                      key={tab.value}
+                      type="button"
+                      className={tab.value === triwulan ? 'is-active' : ''}
+                      onClick={() => gantiTriwulan(tab.value)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <span className="badge badge-count">{subIndikator.length} Indikator</span>
+            </div>
+          </div>
           <div className="matrix-scroll">
             <table className="matrix-table">
               <thead>
@@ -524,8 +618,14 @@ export default function IndikatorEditor() {
                     {section.items.map(({ sub, rowIdx }) => (
                       <tr key={sub.id}>
                         <th className="matrix-row-head" scope="row">
-                          <span className="row-head-name">{sub.nama_indikator}</span>
-                          {sub.deskripsi_singkat ? <span className="row-head-desc">{sub.deskripsi_singkat}</span> : null}
+                          <span className="row-head-name" title={sub.nama_indikator}>
+                            {sub.nama_indikator}
+                          </span>
+                          {sub.deskripsi_singkat ? (
+                            <span className="row-head-desc" title={sub.deskripsi_singkat}>
+                              {sub.deskripsi_singkat}
+                            </span>
+                          ) : null}
                           <span className="unit-pill row-head-unit">{sub.satuan || '-'}</span>
                         </th>
                         {years.map((tahun, colIdx) => {

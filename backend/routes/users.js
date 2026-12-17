@@ -23,6 +23,67 @@ export const passwordRule = (field = 'password') =>
     .matches(/[0-9]/).withMessage('Password harus mengandung angka.')
     .matches(/[^A-Za-z0-9]/).withMessage('Password harus mengandung simbol.');
 
+/**
+ * PUT /api/users/me/password  (PROTECTED JWT)
+ * Setiap user yang sudah login dapat mengubah password akunnya SENDIRI
+ * dengan memverifikasi password lama. Minimal 6 karakter.
+ */
+router.put(
+  '/users/me/password',
+  verifyToken,
+  [
+    body('password_lama').isString().withMessage('Password lama harus berupa teks.')
+      .notEmpty().withMessage('Password lama wajib diisi.'),
+    body('password_baru').isString().withMessage('Password baru harus berupa teks.')
+      .isLength({ min: 6, max: 200 }).withMessage('Password baru minimal 6 karakter.'),
+    body('konfirmasi_password').optional({ nullable: true }).custom((value, { req }) => {
+      if (value !== undefined && value !== null && value !== req.body.password_baru) {
+        throw new Error('Konfirmasi password tidak cocok dengan password baru.');
+      }
+      return true;
+    }),
+  ],
+  validateRequest,
+  async (req, res) => {
+    const passwordLama = req.body.password_lama;
+    const passwordBaru = req.body.password_baru;
+
+    try {
+      const [rows] = await pool.execute(
+        'SELECT id, username, password FROM users WHERE id = ? LIMIT 1',
+        [req.user.id]
+      );
+      const akun = rows[0];
+      if (!akun) {
+        return res.status(404).json({ message: 'Akun tidak ditemukan.' });
+      }
+      if (passwordBaru === passwordLama) {
+        return res.status(400).json({ message: 'Password baru harus berbeda dari password lama.' });
+      }
+
+      const cocok = await bcrypt.compare(passwordLama, akun.password);
+      if (!cocok) {
+        return res.status(400).json({ message: 'Password lama tidak sesuai.' });
+      }
+
+      const hash = await bcrypt.hash(passwordBaru, BCRYPT_ROUNDS);
+      await pool.execute('UPDATE users SET password = ? WHERE id = ?', [hash, akun.id]);
+
+      await recordAudit({
+        userId: akun.id,
+        aksi: 'UBAH_PASSWORD_SENDIRI',
+        detail: `User "${akun.username}" memperbarui password akunnya sendiri`,
+        ip: getClientIp(req),
+      });
+
+      return res.json({ message: 'Password berhasil diperbarui. Gunakan password baru pada login berikutnya.' });
+    } catch (error) {
+      console.error('[users] ubah password sendiri error:', error.message);
+      return res.status(500).json({ message: 'Gagal memperbarui password.' });
+    }
+  }
+);
+
 /** GET /api/users  (PROTECTED JWT) - daftar user tanpa kolom password. */
 router.get('/users', verifyToken, async (_req, res) => {
   try {

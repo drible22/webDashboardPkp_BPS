@@ -131,6 +131,12 @@ router.post('/import-csv', verifyToken, uploadSingleFile, async (req, res) => {
   }
 
   const ip = getClientIp(req);
+  // Kategori default (dari pemilih "Pilih Kategori Template") dipakai saat
+  // kolom kategori_slug pada sebuah baris dikosongkan.
+  const slugDefault =
+    typeof req.body?.kategori_default === 'string'
+      ? req.body.kategori_default.trim().toLowerCase()
+      : '';
   const kategoriCache = new Map();
   const subCache = new Map();
   const tahunCache = new Map();
@@ -156,7 +162,7 @@ router.post('/import-csv', verifyToken, uploadSingleFile, async (req, res) => {
       const lineNo = i + 2; // +2 => sesuai nomor baris pada file (header = baris 1)
 
       try {
-        const slug = (row.kategori_slug || '').trim().toLowerCase();
+        const slug = (row.kategori_slug || '').trim().toLowerCase() || slugDefault;
         const namaIndikator = (row.nama_indikator || '').trim();
         const tahun = Number((row.tahun || '').toString().trim());
         const triwulanRaw = (row.triwulan || 'Tahunan').trim();

@@ -7,7 +7,6 @@ import {
   FileSpreadsheet,
   Info,
   Loader2,
-  Plus,
   RefreshCw,
   Save,
   Upload,
@@ -29,7 +28,6 @@ const TW_COLS = [
   { value: 'Q3', label: 'TRIWULAN III' },
   { value: 'Q4', label: 'TRIWULAN IV' },
 ];
-const Q = ['Q1', 'Q2', 'Q3', 'Q4'];
 const METRIK = ['q-to-q', 'y-on-y', 'c-to-c'];
 
 const TABS = [
@@ -37,6 +35,14 @@ const TABS = [
   { id: 'laju', label: 'Laju 17 Sektor (%)' },
   { id: 'adhk', label: 'ADHK 17 Sektor (M Rp)' },
   { id: 'adhb', label: 'ADHB 17 Sektor (M Rp)' },
+];
+
+const TW_VIEWS = [
+  { value: 'ALL', label: 'Tw. I–IV' },
+  { value: 'Q1', label: 'Tw. I' },
+  { value: 'Q2', label: 'Tw. II' },
+  { value: 'Q3', label: 'Tw. III' },
+  { value: 'Q4', label: 'Tw. IV' },
 ];
 
 const MACRO_DEFS = [
@@ -179,10 +185,8 @@ export default function PdrbTriwulanan() {
   const [error, setError] = useState('');
 
   const [tab, setTab] = useState('ringkasan');
+  const [twView, setTwView] = useState('ALL');
   const [activeYearId, setActiveYearId] = useState(null);
-  const [newYear, setNewYear] = useState('');
-  const [addingYear, setAddingYear] = useState(false);
-  const [yearError, setYearError] = useState('');
 
   const [values, setValues] = useState({});
   const [status, setStatus] = useState('idle');
@@ -426,27 +430,6 @@ export default function PdrbTriwulanan() {
     setActiveYearId(id);
   }
 
-  async function tambahTahun() {
-    setYearError('');
-    const tahun = Number(String(newYear).trim());
-    if (!Number.isInteger(tahun) || tahun < 1900 || tahun > 2200) {
-      setYearError('Masukkan tahun yang valid (1900–2200).');
-      return;
-    }
-    setAddingYear(true);
-    try {
-      const { data } = await api.post('/tahun', { tahun, is_active: false });
-      setNewYear('');
-      await muatData();
-      if (data?.data?.id) setActiveYearId(data.data.id);
-      setToast({ tone: 'success', text: `Tahun ${tahun} berhasil ditambahkan.` });
-    } catch (err) {
-      setYearError(getErrorMessage(err));
-    } finally {
-      setAddingYear(false);
-    }
-  }
-
   useEffect(() => {
     if (!toast) return undefined;
     const id = setTimeout(() => setToast(null), 3200);
@@ -522,28 +505,19 @@ export default function PdrbTriwulanan() {
       ].forEach(({ name, idx }) => {
         const s = wb.addWorksheet(name);
         s.getColumn(1).width = 52;
-        for (let c = 2; c <= 6; c += 1) s.getColumn(c).width = 14;
+        for (let c = 2; c <= 5; c += 1) s.getColumn(c).width = 14;
         s.getCell(1, 1).value = 'LAPANGAN USAHA';
         TW_COLS.forEach((tw, i) => {
           s.getCell(1, i + 2).value = tw.label;
         });
-        s.getCell(1, 6).value = 'TAHUNAN';
         styleHeader(s.getRow(1));
         model.luList.forEach((lu, ri) => {
           const row = s.getRow(ri + 2);
           row.getCell(1).value = lu.label;
           const sub = idx.get(norm(lu.label));
-          let sum = 0;
-          let any = false;
           TW_COLS.forEach((tw, c) => {
-            const v = sub ? nilaiSel(sub, tw.value) : null;
-            row.getCell(c + 2).value = v;
-            if (v !== null) {
-              sum += v;
-              any = true;
-            }
+            row.getCell(c + 2).value = sub ? nilaiSel(sub, tw.value) : null;
           });
-          row.getCell(6).value = any ? Number(sum.toFixed(4)) : null;
         });
       });
 
@@ -653,22 +627,27 @@ export default function PdrbTriwulanan() {
   }
 
   function renderLaju() {
+    const twAktif = twView === 'ALL' ? TW_COLS : TW_COLS.filter((tw) => tw.value === twView);
     return (
-      <table className="matrix-table pdrb-table">
+      <table className={`matrix-table pdrb-table laju-table${twView === 'ALL' ? ' is-all' : ''}`}>
         <thead>
           <tr>
             <th className="matrix-corner" rowSpan={2}>
-              LAPANGAN USAHA
+              LAPANGAN USAHA — {tahunAktifLabel} (%)
             </th>
-            {TW_COLS.map((tw) => (
+            {twAktif.map((tw) => (
               <th key={tw.value} className="group-head" colSpan={METRIK.length}>
                 {tw.label}
               </th>
             ))}
           </tr>
           <tr>
-            {TW_COLS.flatMap((tw) =>
-              METRIK.map((m) => <th key={`${tw.value}-${m}`}>{m}</th>)
+            {twAktif.flatMap((tw) =>
+              METRIK.map((m, i) => (
+                <th key={`${tw.value}-${m}`} className={i === 0 ? 'q-start' : ''}>
+                  {m.toUpperCase()}
+                </th>
+              ))
             )}
           </tr>
         </thead>
@@ -678,11 +657,11 @@ export default function PdrbTriwulanan() {
               <th className="matrix-row-head">
                 <span className="row-head-name">{lu.label}</span>
               </th>
-              {TW_COLS.flatMap((tw) =>
-                METRIK.map((m) => {
+              {twAktif.flatMap((tw) =>
+                METRIK.map((m, i) => {
                   const sub = model.lajuIdx.get(`${norm(lu.label)}|${m}`);
                   return (
-                    <td key={`${tw.value}-${m}`}>
+                    <td key={`${tw.value}-${m}`} className={i === 0 ? 'q-start' : ''}>
                       <input
                         className="matrix-input"
                         inputMode="decimal"
@@ -711,24 +690,11 @@ export default function PdrbTriwulanan() {
             {TW_COLS.map((tw) => (
               <th key={tw.value}>{tw.label}</th>
             ))}
-            <th>TAHUNAN</th>
           </tr>
         </thead>
         <tbody>
           {model.luList.map((lu) => {
             const sub = idx.get(norm(lu.label));
-            let sum = 0;
-            let any = false;
-            Q.forEach((tw) => {
-              const v = values[ck(sub?.id, tw)];
-              if (v !== '' && v !== undefined && v !== null) {
-                const num = Number(String(v).replace(',', '.'));
-                if (Number.isFinite(num)) {
-                  sum += num;
-                  any = true;
-                }
-              }
-            });
             return (
               <tr key={lu.label} className={lu.total ? 'is-total' : ''}>
                 <th className="matrix-row-head">
@@ -746,7 +712,6 @@ export default function PdrbTriwulanan() {
                     />
                   </td>
                 ))}
-                <td className="matrix-total-cell">{any ? formatAngka(sum) : '—'}</td>
               </tr>
             );
           })}
@@ -760,10 +725,6 @@ export default function PdrbTriwulanan() {
       <header className="admin-page-head">
         <div>
           <h2>PDRB Triwulanan &amp; Pertumbuhan Ekonomi</h2>
-          <p className="muted">
-            Kelola PDRB ADHK/ADHB Triwulanan serta Laju Pertumbuhan 17 Kategori Lapangan Usaha (q-to-q, y-on-y,
-            c-to-c)
-          </p>
         </div>
         <div className="admin-page-head-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={unduhTemplate} disabled={templateLoading}>
@@ -802,63 +763,69 @@ export default function PdrbTriwulanan() {
             {yearsAll.length === 0 && <span className="muted">Belum ada tahun.</span>}
           </div>
         </div>
-        <div className="pdrb-yearbar-right">
-          <input
-            className="input"
-            placeholder="cth. 2027"
-            value={newYear}
-            inputMode="numeric"
-            onChange={(e) => setNewYear(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && tambahTahun()}
-          />
-          <button type="button" className="btn btn-primary btn-sm" onClick={tambahTahun} disabled={addingYear}>
-            {addingYear ? <span className="spinner" /> : <Plus size={15} />}
-            Tambah Tahun
-          </button>
-        </div>
-      </div>
-      {yearError && (
-        <div className="alert alert-danger" role="alert">
-          <AlertCircle size={16} />
-          <span>{yearError}</span>
-        </div>
-      )}
-
-      {/* Sub-tab */}
-      <div className="segmented wrap-segmented" role="tablist" aria-label="Pilih tampilan data">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? 'is-active' : ''}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
       </div>
 
-      <div className={`editor-toolbar card tone-${statusInfo.tone}`}>
-        <span className="editor-status">
-          {statusInfo.icon}
-          {statusInfo.text}
-        </span>
-        <div className="editor-toolbar-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={muatData} title="Muat ulang dari server">
-            <RefreshCw size={15} />
-            Muat ulang
-          </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={simpanSekarang} disabled={status === 'saving'}>
-            <Save size={15} />
-            Simpan Sekarang
-          </button>
+      {/* Panel: Tab Navigasi + Status + Tabel dalam satu card */}
+      <div className="card pdrb-panel">
+        {/* Baris atas: tab navigasi (kiri) + filter tampilan (kanan) */}
+        <div className="pdrb-tabbar">
+          <div className="segmented wrap-segmented" role="tablist" aria-label="Pilih tampilan data">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                className={tab === t.id ? 'is-active' : ''}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {tab === 'laju' && (
+            <div className="pdrb-display-filter">
+              <span className="pdrb-display-label">Tampilkan:</span>
+              <div className="segmented" role="group" aria-label="Filter triwulan">
+                {TW_VIEWS.map((v) => (
+                  <button
+                    key={v.value}
+                    type="button"
+                    className={twView === v.value ? 'is-active' : ''}
+                    onClick={() => setTwView(v.value)}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      </div>
 
-      {/* Tabel */}
-      <div className="card matrix-card">
+        {/* Baris status sinkronisasi + tombol aksi */}
+        <div className={`editor-toolbar tone-${statusInfo.tone}`}>
+          <span className="editor-status">
+            {statusInfo.icon}
+            {statusInfo.text}
+          </span>
+          <div className="editor-toolbar-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={muatData} title="Muat ulang dari server">
+              <RefreshCw size={15} />
+              Muat ulang
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={simpanSekarang}
+              disabled={status === 'saving'}
+            >
+              <Save size={15} />
+              Simpan Sekarang
+            </button>
+          </div>
+        </div>
+
+        {/* Area tabel (scroll horizontal hanya di sini) */}
         <div className="matrix-scroll">
           {tab === 'ringkasan' && renderRingkasan()}
           {tab === 'laju' && renderLaju()}
@@ -877,8 +844,8 @@ export default function PdrbTriwulanan() {
             akan memperbarui yang lain secara otomatis.
           </p>
           <p>
-            Kolom <strong>TAHUNAN</strong> dihitung otomatis dari penjumlahan Triwulan I–IV. Jangan lupa menekan tombol{' '}
-            <strong>Simpan Sekarang</strong> di atas agar seluruh perubahan tersimpan ke database.
+            Jangan lupa menekan tombol <strong>Simpan Sekarang</strong> di atas agar seluruh perubahan tersimpan ke
+            database.
           </p>
         </div>
       </div>

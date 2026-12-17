@@ -94,9 +94,6 @@ export default function KelolaTahun() {
       <header className="admin-page-head">
         <div>
           <h2>Kelola Tahun</h2>
-          <p className="muted">
-            Menambah, mengaktifkan, atau menghapus tahun data. Hanya satu tahun yang dapat aktif pada satu waktu.
-          </p>
         </div>
       </header>
 

@@ -80,7 +80,6 @@ export default function EditPenjelasan() {
       <header className="admin-page-head">
         <div>
           <h2>Edit Penjelasan Indikator</h2>
-          <p className="muted">Teks penjelasan ditampilkan pada kotak “Penjelasan Indikator” di dashboard publik.</p>
         </div>
       </header>
 

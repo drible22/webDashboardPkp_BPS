@@ -9,13 +9,13 @@ import {
   ChevronDown,
   CloudUpload,
   Database,
+  FileText,
   GraduationCap,
   HeartHandshake,
   Info,
   Loader2,
   PieChart,
   Plus,
-  RefreshCw,
   Save,
   Trash2,
   TrendingUp,
@@ -85,6 +85,7 @@ export default function EditPanduan() {
   const pendingRef = useRef(new Map());
   const timerRef = useRef(new Map());
   const uidRef = useRef(0);
+  const tabsRef = useRef(null);
 
   const syncPending = useCallback(() => {
     setPendingCount(pendingRef.current.size);
@@ -100,8 +101,6 @@ export default function EditPanduan() {
     const timer = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(timer);
   }, [toast]);
-
-  const kategoriAktif = categories.find((k) => k.slug === slug) || null;
 
   /* ------------------------------ Muat kategori ----------------------------- */
   useEffect(() => {
@@ -154,6 +153,15 @@ export default function EditPanduan() {
     setSaveError('');
     muatItems(slug);
   }, [slug, muatItems, syncPending]);
+
+  /* -------- Geser tab kategori agar tab aktif selalu terlihat -------- */
+  useEffect(() => {
+    const container = tabsRef.current;
+    const aktif = container?.querySelector('button.is-active');
+    if (!container || !aktif) return;
+    const target = aktif.offsetLeft - container.clientWidth / 2 + aktif.clientWidth / 2;
+    container.scrollTo({ left: Math.max(0, target), behavior: 'smooth' });
+  }, [slug, categories]);
 
   /* ------------------------------- Simpan satu item ------------------------------- */
   const flushOne = useCallback(
@@ -368,217 +376,221 @@ export default function EditPanduan() {
 
   return (
     <div className="admin-page">
-      <header className="admin-page-head">
-        <div>
-          <h2>Edit Penjelasan Indikator</h2>
-          <p className="muted">
-            Kelola definisi, satuan, rumus, dan sumber data setiap indikator. Tampil otomatis di halaman Panduan
-            Indikator publik.
-          </p>
-        </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => muatItems(slug)} title="Muat ulang">
-          <RefreshCw size={15} />
-          Muat ulang
-        </button>
-      </header>
-
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          <AlertCircle size={16} />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Sub-tab kategori */}
-      <div className="segmented tab-segmented wrap-segmented" role="group" aria-label="Pilih kategori">
-        {categories.map((kategori) => {
-          const Icon = ICONS[kategori.slug] || Database;
-          return (
+      <section className="card panduan-editor">
+        <header className="panduan-editor-head">
+          <div className="panduan-editor-title">
+            <span className="panduan-editor-mark">
+              <FileText size={20} />
+            </span>
+            <div>
+              <h2>Edit Penjelasan Indikator</h2>
+              <p className="muted">
+                Edit nama, deskripsi, formula, dan sumber setiap indikator di Kota Pangkal Pinang
+              </p>
+            </div>
+          </div>
+          <div className="panduan-editor-actions">
+            <span className="badge-count">{items.length} indikator</span>
             <button
-              key={kategori.slug}
               type="button"
-              className={kategori.slug === slug ? 'is-active' : ''}
-              onClick={() => gantiKategori(kategori.slug)}
+              className="btn btn-success btn-sm"
+              onClick={simpanSemua}
+              disabled={status === 'saving' || pendingCount === 0}
             >
-              <Icon size={15} />
-              {kategori.nama_kategori}
+              <Save size={15} />
+              Simpan
             </button>
-          );
-        })}
-      </div>
+          </div>
+        </header>
 
-      {/* Toolbar simpan */}
-      <div className={`editor-toolbar card tone-${statusInfo.tone}`}>
-        <span className="editor-status">
-          {statusInfo.icon}
-          <span>{statusInfo.text}</span>
-        </span>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={simpanSemua}
-          disabled={status === 'saving' || pendingCount === 0}
+        {/* Baris tab kategori (satu baris, geser kiri-kanan) */}
+        <div
+          ref={tabsRef}
+          className="segmented panduan-tabs"
+          role="group"
+          aria-label="Pilih kategori"
         >
-          <Save size={15} />
-          Simpan Semua
-        </button>
-      </div>
-
-      {/* Kepala daftar */}
-      <div className="panduan-list-head">
-        <div>
-          <h3>{kategoriAktif?.nama_kategori || 'Indikator'}</h3>
-          <p className="muted">{items.length} indikator pada kategori ini</p>
-        </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={tambahIndikator}>
-          <Plus size={15} />
-          Tambah Indikator
-        </button>
-      </div>
-
-      {loadingItems ? (
-        <div className="page-loading">
-          <span className="spinner" />
-          <span>Memuat indikator…</span>
-        </div>
-      ) : items.length === 0 ? (
-        <div className={`alert ${statusInfo.tone === 'error' ? 'alert-danger' : 'alert-info'}`}>
-          <Info size={16} />
-          <span>Belum ada indikator pada kategori ini. Klik “Tambah Indikator” untuk menambahkan.</span>
-        </div>
-      ) : (
-        <div className="panduan-items">
-          {items.map((item, index) => {
-            const isOpen = expanded.has(item._uid);
-            const menunggu = pendingKeys.has(item._uid);
+          {categories.map((kategori) => {
+            const Icon = ICONS[kategori.slug] || Database;
             return (
-              <article
-                key={item._uid}
-                className={`card panduan-item${isOpen ? ' is-open' : ''}${menunggu ? ' is-pending' : ''}`}
+              <button
+                key={kategori.slug}
+                type="button"
+                className={`panduan-tab${kategori.slug === slug ? ' is-active' : ''}`}
+                onClick={() => gantiKategori(kategori.slug)}
               >
-                <div className="panduan-item-head">
-                  <button
-                    type="button"
-                    className="panduan-item-toggle"
-                    onClick={() => toggleItem(item._uid)}
-                    aria-expanded={isOpen}
-                  >
-                    <span className="panduan-item-num">{index + 1}</span>
-                    <span className="panduan-item-title">
-                      <strong>{item.name || 'Indikator baru'}</strong>
-                      <span className="muted">
-                        {item.abbreviation || 'Tanpa singkatan'}
-                        {item.unit ? ` · ${item.unit}` : ''}
-                      </span>
-                    </span>
-                    <ChevronDown size={18} className={`panduan-item-chevron${isOpen ? ' is-open' : ''}`} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon btn-icon-danger"
-                    onClick={() => hapusItem(item._uid)}
-                    title="Hapus indikator"
-                    aria-label="Hapus indikator"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-
-                {isOpen && (
-                  <div className="panduan-item-body">
-                    <div className="form-grid-2">
-                      <div className="field">
-                        <label className="label" htmlFor={`name-${item._uid}`}>
-                          Nama <span className="req">*</span>
-                        </label>
-                        <input
-                          id={`name-${item._uid}`}
-                          className="input"
-                          type="text"
-                          value={item.name}
-                          maxLength={200}
-                          onChange={(event) => handleChange(item._uid, 'name', event.target.value)}
-                          placeholder="Nama lengkap indikator"
-                        />
-                      </div>
-                      <div className="field">
-                        <label className="label" htmlFor={`abbr-${item._uid}`}>
-                          Singkatan
-                        </label>
-                        <input
-                          id={`abbr-${item._uid}`}
-                          className="input"
-                          type="text"
-                          value={item.abbreviation || ''}
-                          maxLength={50}
-                          onChange={(event) => handleChange(item._uid, 'abbreviation', event.target.value)}
-                          placeholder="mis. PDRB ADHK"
-                        />
-                      </div>
-                      <div className="field">
-                        <label className="label" htmlFor={`unit-${item._uid}`}>
-                          Satuan
-                        </label>
-                        <input
-                          id={`unit-${item._uid}`}
-                          className="input"
-                          type="text"
-                          value={item.unit || ''}
-                          maxLength={50}
-                          onChange={(event) => handleChange(item._uid, 'unit', event.target.value)}
-                          placeholder="mis. Milyar Rp, %, Tahun"
-                        />
-                      </div>
-                      <div className="field">
-                        <label className="label" htmlFor={`source-${item._uid}`}>
-                          Sumber
-                        </label>
-                        <input
-                          id={`source-${item._uid}`}
-                          className="input"
-                          type="text"
-                          value={item.source || ''}
-                          maxLength={255}
-                          onChange={(event) => handleChange(item._uid, 'source', event.target.value)}
-                          placeholder="mis. BPS Kota Pangkal Pinang - Publikasi PDRB tahunan"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="field">
-                      <label className="label" htmlFor={`desc-${item._uid}`}>
-                        Deskripsi <span className="req">*</span>
-                      </label>
-                      <textarea
-                        id={`desc-${item._uid}`}
-                        className="textarea"
-                        value={item.description || ''}
-                        maxLength={5000}
-                        onChange={(event) => handleChange(item._uid, 'description', event.target.value)}
-                        placeholder="Penjelasan definisi indikator…"
-                      />
-                    </div>
-
-                    <div className="field">
-                      <label className="label" htmlFor={`formula-${item._uid}`}>
-                        Formula
-                      </label>
-                      <textarea
-                        id={`formula-${item._uid}`}
-                        className="textarea textarea-mono"
-                        value={item.formula || ''}
-                        maxLength={500}
-                        onChange={(event) => handleChange(item._uid, 'formula', event.target.value)}
-                        placeholder="mis. PDRB ADHK = Σ (Output sektor × Harga tahun dasar 2010)"
-                      />
-                    </div>
-                  </div>
-                )}
-              </article>
+                <Icon size={15} />
+                {kategori.nama_kategori}
+              </button>
             );
           })}
         </div>
-      )}
+
+        {/* Baris status auto-save + tombol tambah */}
+        <div className="panduan-toolbar">
+          <span className={`editor-status tone-${statusInfo.tone}`}>
+            {statusInfo.icon}
+            <span>{statusInfo.text}</span>
+          </span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={tambahIndikator}>
+            <Plus size={15} />
+            Tambah Indikator
+          </button>
+        </div>
+
+        <div className="panduan-body">
+          {error && (
+            <div className="alert alert-danger" role="alert">
+              <AlertCircle size={16} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {loadingItems ? (
+            <div className="page-loading">
+              <span className="spinner" />
+              <span>Memuat indikator…</span>
+            </div>
+          ) : items.length === 0 ? (
+            <div className={`alert ${statusInfo.tone === 'error' ? 'alert-danger' : 'alert-info'}`}>
+              <Info size={16} />
+              <span>Belum ada indikator pada kategori ini. Klik “Tambah Indikator” untuk menambahkan.</span>
+            </div>
+          ) : (
+            <div className="panduan-items">
+              {items.map((item, index) => {
+                const isOpen = expanded.has(item._uid);
+                const menunggu = pendingKeys.has(item._uid);
+                return (
+                  <article
+                    key={item._uid}
+                    className={`card panduan-item${isOpen ? ' is-open' : ''}${menunggu ? ' is-pending' : ''}`}
+                  >
+                    <div className="panduan-item-head">
+                      <button
+                        type="button"
+                        className="panduan-item-toggle"
+                        onClick={() => toggleItem(item._uid)}
+                        aria-expanded={isOpen}
+                      >
+                        <span className="panduan-item-num">{index + 1}</span>
+                        <span className="panduan-item-title">
+                          <strong>{item.name || 'Indikator baru'}</strong>
+                          <span className="muted">
+                            {item.abbreviation || 'Tanpa singkatan'}
+                            {item.unit ? ` · ${item.unit}` : ''}
+                          </span>
+                        </span>
+                        <ChevronDown size={18} className={`panduan-item-chevron${isOpen ? ' is-open' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon btn-icon-danger"
+                        onClick={() => hapusItem(item._uid)}
+                        title="Hapus indikator"
+                        aria-label="Hapus indikator"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+
+                    {isOpen && (
+                      <div className="panduan-item-body">
+                        <div className="form-grid-2">
+                          <div className="field">
+                            <label className="label" htmlFor={`name-${item._uid}`}>
+                              Nama <span className="req">*</span>
+                            </label>
+                            <input
+                              id={`name-${item._uid}`}
+                              className="input"
+                              type="text"
+                              value={item.name}
+                              maxLength={200}
+                              onChange={(event) => handleChange(item._uid, 'name', event.target.value)}
+                              placeholder="Nama lengkap indikator"
+                            />
+                          </div>
+                          <div className="field">
+                            <label className="label" htmlFor={`abbr-${item._uid}`}>
+                              Singkatan
+                            </label>
+                            <input
+                              id={`abbr-${item._uid}`}
+                              className="input"
+                              type="text"
+                              value={item.abbreviation || ''}
+                              maxLength={50}
+                              onChange={(event) => handleChange(item._uid, 'abbreviation', event.target.value)}
+                              placeholder="mis. PDRB ADHK"
+                            />
+                          </div>
+                          <div className="field">
+                            <label className="label" htmlFor={`unit-${item._uid}`}>
+                              Satuan
+                            </label>
+                            <input
+                              id={`unit-${item._uid}`}
+                              className="input"
+                              type="text"
+                              value={item.unit || ''}
+                              maxLength={50}
+                              onChange={(event) => handleChange(item._uid, 'unit', event.target.value)}
+                              placeholder="mis. Milyar Rp, %, Tahun"
+                            />
+                          </div>
+                          <div className="field">
+                            <label className="label" htmlFor={`source-${item._uid}`}>
+                              Sumber
+                            </label>
+                            <input
+                              id={`source-${item._uid}`}
+                              className="input"
+                              type="text"
+                              value={item.source || ''}
+                              maxLength={255}
+                              onChange={(event) => handleChange(item._uid, 'source', event.target.value)}
+                              placeholder="mis. BPS Kota Pangkal Pinang - Publikasi PDRB tahunan"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="field">
+                          <label className="label" htmlFor={`desc-${item._uid}`}>
+                            Deskripsi <span className="req">*</span>
+                          </label>
+                          <textarea
+                            id={`desc-${item._uid}`}
+                            className="textarea"
+                            value={item.description || ''}
+                            maxLength={5000}
+                            onChange={(event) => handleChange(item._uid, 'description', event.target.value)}
+                            placeholder="Penjelasan definisi indikator…"
+                          />
+                        </div>
+
+                        <div className="field">
+                          <label className="label" htmlFor={`formula-${item._uid}`}>
+                            Formula
+                          </label>
+                          <textarea
+                            id={`formula-${item._uid}`}
+                            className="textarea textarea-mono"
+                            value={item.formula || ''}
+                            maxLength={500}
+                            onChange={(event) => handleChange(item._uid, 'formula', event.target.value)}
+                            placeholder="mis. PDRB ADHK = Σ (Output sektor × Harga tahun dasar 2010)"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
 
       {toast && (
         <div className={`toast toast-${toast.type}`} role="status">

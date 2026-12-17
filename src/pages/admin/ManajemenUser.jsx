@@ -1,8 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, KeyRound, Plus, Trash2, UserCog } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Plus,
+  Trash2,
+  UserCog,
+} from 'lucide-react';
 
 import api, { getErrorMessage } from '../../api/axios.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+
+const KOLOM_PASSWORD = [
+  { key: 'lama', label: 'PASSWORD LAMA', placeholder: 'Masukkan password saat ini' },
+  { key: 'baru', label: 'PASSWORD BARU', placeholder: 'Minimal 6 karakter' },
+  { key: 'konfirmasi', label: 'KONFIRMASI PASSWORD BARU', placeholder: 'Ulangi password baru' },
+];
 
 export default function ManajemenUser() {
   const { user: userAktif } = useAuth();
@@ -14,6 +30,10 @@ export default function ManajemenUser() {
   const [busyId, setBusyId] = useState(null);
   const [menambah, setMenambah] = useState(false);
   const [form, setForm] = useState({ username: '', password: '', role: 'editor' });
+
+  const [pw, setPw] = useState({ lama: '', baru: '', konfirmasi: '' });
+  const [pwTerlihat, setPwTerlihat] = useState({ lama: false, baru: false, konfirmasi: false });
+  const [pwBusy, setPwBusy] = useState(false);
 
   const muat = useCallback(async () => {
     setLoading(true);
@@ -104,12 +124,45 @@ export default function ManajemenUser() {
     }
   }
 
+  async function ubahPasswordSendiri(event) {
+    event.preventDefault();
+    setError('');
+    setSukses('');
+
+    if (!pw.lama || !pw.baru || !pw.konfirmasi) {
+      setError('Semua kolom password wajib diisi.');
+      return;
+    }
+    if (pw.baru.length < 6) {
+      setError('Password baru minimal 6 karakter.');
+      return;
+    }
+    if (pw.baru !== pw.konfirmasi) {
+      setError('Konfirmasi password baru tidak cocok.');
+      return;
+    }
+
+    setPwBusy(true);
+    try {
+      const { data } = await api.put('/users/me/password', {
+        password_lama: pw.lama,
+        password_baru: pw.baru,
+        konfirmasi_password: pw.konfirmasi,
+      });
+      setSukses(data.message);
+      setPw({ lama: '', baru: '', konfirmasi: '' });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setPwBusy(false);
+    }
+  }
+
   return (
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
           <h2>Manajemen User</h2>
-          <p className="muted">Kelola akun yang dapat mengakses panel admin beserta hak aksesnya.</p>
         </div>
       </header>
 
@@ -254,6 +307,52 @@ export default function ManajemenUser() {
           </div>
         )}
       </div>
+
+      <form className="card admin-card" onSubmit={ubahPasswordSendiri}>
+        <h3 className="admin-card-title">
+          <Lock size={17} />
+          Ubah Password Akun Sendiri
+        </h3>
+
+        <div className="form-grid">
+          {KOLOM_PASSWORD.map((kolom) => (
+            <div key={kolom.key}>
+              <label className="label" htmlFor={`pw-${kolom.key}`}>
+                {kolom.label}
+              </label>
+              <div className="pw-field">
+                <input
+                  id={`pw-${kolom.key}`}
+                  className="input"
+                  type={pwTerlihat[kolom.key] ? 'text' : 'password'}
+                  value={pw[kolom.key]}
+                  onChange={(event) => setPw({ ...pw, [kolom.key]: event.target.value })}
+                  placeholder={kolom.placeholder}
+                  maxLength={200}
+                  autoComplete={kolom.key === 'lama' ? 'current-password' : 'new-password'}
+                  required
+                />
+                <button
+                  type="button"
+                  className="pw-toggle"
+                  onClick={() => setPwTerlihat({ ...pwTerlihat, [kolom.key]: !pwTerlihat[kolom.key] })}
+                  aria-label={pwTerlihat[kolom.key] ? 'Sembunyikan password' : 'Lihat password'}
+                  title={pwTerlihat[kolom.key] ? 'Sembunyikan password' : 'Lihat password'}
+                >
+                  {pwTerlihat[kolom.key] ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="admin-card-actions">
+          <button className="btn btn-primary" type="submit" disabled={pwBusy}>
+            {pwBusy ? <span className="spinner" /> : <KeyRound size={16} />}
+            {pwBusy ? 'Menyimpan…' : 'Perbarui Password'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

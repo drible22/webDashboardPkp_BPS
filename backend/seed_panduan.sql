@@ -55,6 +55,22 @@ SELECT * FROM (
     'Nilai PDRB dibagi jumlah penduduk pertengahan tahun, menggambarkan rata-rata output ekonomi yang dihasilkan per orang penduduk.',
     'PDRB per Kapita = PDRB ADHB / Jumlah Penduduk Pertengahan Tahun',
     'BPS Kota Pangkal Pinang - Publikasi PDRB tahunan', 4
+  UNION ALL SELECT 'ekonomi-pdrb', 'Laju Inflasi Tahunan', 'Inflasi', '%',
+    'Tingkat perubahan persentase Indeks Harga Konsumen (IHK) Kota Pangkal Pinang dari tahun sebelumnya, menggambarkan kenaikan harga barang dan jasa secara umum.',
+    'Inflasi = ((IHK t − IHK t-1) / IHK t-1) × 100',
+    'BPS Kota Pangkal Pinang - Publikasi Indeks Harga Konsumen', 5
+  UNION ALL SELECT 'ekonomi-pdrb', 'Pertumbuhan Ekonomi Triwulanan (q-to-q)', 'q-to-q', '%',
+    'Persentase perubahan PDRB atas dasar harga konstan pada suatu triwulan dibandingkan triwulan sebelumnya, menunjukkan dinamika jangka pendek per triwulan.',
+    'q-to-q = ((PDRB ADHK t − PDRB ADHK t-1) / PDRB ADHK t-1) × 100',
+    'BPS Kota Pangkal Pinang - Publikasi PDRB Triwulanan', 6
+  UNION ALL SELECT 'ekonomi-pdrb', 'Pertumbuhan Ekonomi Triwulanan (y-on-y)', 'y-on-y', '%',
+    'Persentase perubahan PDRB atas dasar harga konstan pada suatu triwulan dibandingkan triwulan yang sama pada tahun sebelumnya, menghilangkan pengaruh musiman.',
+    'y-on-y = ((PDRB ADHK t − PDRB ADHK t-4) / PDRB ADHK t-4) × 100',
+    'BPS Kota Pangkal Pinang - Publikasi PDRB Triwulanan', 7
+  UNION ALL SELECT 'ekonomi-pdrb', 'Pertumbuhan Ekonomi Triwulanan (c-to-c)', 'c-to-c', '%',
+    'Persentase perubahan nilai PDRB kumulatif atas dasar harga konstan sampai dengan suatu triwulan dibandingkan periode kumulatif yang sama pada tahun sebelumnya.',
+    'c-to-c = ((PDRB kumulatif s.d. TW t − PDRB kumulatif periode sama tahun lalu) / PDRB kumulatif tahun lalu) × 100',
+    'BPS Kota Pangkal Pinang - Publikasi PDRB Triwulanan', 8
   UNION ALL SELECT 'pendidikan', 'Angka Melek Huruf', 'AMH', '%',
     'Persentase penduduk usia 15 tahun ke atas yang mampu membaca dan menulis huruf latin, sebagai gambaran dasar capaian pendidikan.',
     'AMH = (Penduduk usia 15+ yang melek huruf / Penduduk usia 15+) × 100',
