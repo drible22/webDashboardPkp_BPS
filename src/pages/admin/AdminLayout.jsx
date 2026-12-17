@@ -116,10 +116,14 @@ export default function AdminLayout() {
           {error && <p className="sidebar-error">{error}</p>}
           {categories.map((kategori) => {
             const Icon = ICONS[kategori.slug] || Database;
+            const to =
+              kategori.slug === 'pdrb-triwulanan'
+                ? '/admin/pdrb-triwulanan'
+                : `/admin/indikator/${kategori.slug}`;
             return (
               <NavLink
                 key={kategori.slug}
-                to={`/admin/indikator/${kategori.slug}`}
+                to={to}
                 className={({ isActive }) => `sidebar-link${isActive ? ' is-active' : ''}`}
                 onClick={() => setSidebarOpen(false)}
               >

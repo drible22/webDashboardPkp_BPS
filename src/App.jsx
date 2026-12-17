@@ -10,6 +10,7 @@ import Login from './pages/Login.jsx';
 
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import IndikatorEditor from './pages/admin/IndikatorEditor.jsx';
+import PdrbTriwulanan from './pages/admin/PdrbTriwulanan.jsx';
 import EditPenjelasan from './pages/admin/EditPenjelasan.jsx';
 import EditPanduan from './pages/admin/EditPanduan.jsx';
 import KelolaTahun from './pages/admin/KelolaTahun.jsx';
@@ -38,6 +39,7 @@ export default function App() {
               }
             >
               <Route index element={<Navigate to="/admin/indikator/ekonomi-pdrb" replace />} />
+              <Route path="pdrb-triwulanan" element={<PdrbTriwulanan />} />
               <Route path="indikator/:slug" element={<IndikatorEditor />} />
               <Route path="penjelasan" element={<EditPenjelasan />} />
               <Route path="panduan" element={<EditPanduan />} />

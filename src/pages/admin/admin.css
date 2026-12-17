@@ -907,6 +907,174 @@
 
 .manage-item-actions { display: inline-flex; gap: 4px; flex-shrink: 0; }
 
+/* --------------------------- PDRB Triwulanan ------------------------------ */
+
+.admin-page-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.editor-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pdrb-yearbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+}
+.pdrb-yearbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pdrb-yearbar-right { display: flex; align-items: center; gap: 10px; }
+.pdrb-yearbar-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+.pdrb-yearbar-right .input { width: 130px; }
+
+.pill-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.year-pill {
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.year-pill:hover { color: var(--accent-strong); border-color: var(--brand-300); }
+.year-pill.is-active {
+  background: var(--accent-tint);
+  border-color: var(--brand-400);
+  color: var(--accent-strong);
+  box-shadow: var(--shadow-sm);
+}
+.theme-dark .year-pill.is-active { background: rgba(47, 107, 255, 0.2); }
+
+.pdrb-table th.group-head { text-align: center; }
+.pdrb-table tr.is-total .matrix-row-head {
+  background: var(--accent-tint);
+  border-top: 1px solid var(--border);
+}
+.pdrb-table tr.is-total .matrix-row-head .row-head-name { color: var(--accent-strong); }
+.theme-dark .pdrb-table tr.is-total .matrix-row-head { background: rgba(47, 107, 255, 0.14); }
+
+.matrix-total-cell {
+  padding: 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.pdrb-tips {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.pdrb-tips > svg { color: var(--accent); flex-shrink: 0; margin-top: 1px; }
+.pdrb-tips p + p { margin-top: 6px; }
+.pdrb-tips strong { color: var(--text); }
+
+/* ------------------------------- Modal import ----------------------------- */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(2, 6, 23, 0.62);
+}
+.modal-card {
+  width: min(920px, 100%);
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-head h3 { font-size: 17px; }
+.modal-body {
+  padding: 18px 20px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+}
+.modal-foot-actions { display: inline-flex; align-items: center; gap: 10px; }
+
+.import-field { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.import-field-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+.import-hint { font-size: 12.5px; line-height: 1.55; }
+
+.import-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.import-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.import-preview-scroll { max-height: 320px; overflow: auto; }
+.import-preview-scroll .admin-table thead th { position: sticky; top: 0; z-index: 2; }
+
 /* -------------------------------- Responsive ------------------------------ */
 
 @media (max-width: 1024px) {
