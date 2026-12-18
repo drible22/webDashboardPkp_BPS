@@ -251,7 +251,7 @@ export async function exportImage(node, dataset, format = 'png') {
 
 /* ------------------------------- PowerPoint ------------------------------- */
 
-export async function exportPptx(dataset, chartDataUrl) {
+export async function exportPptx(dataset, charts = []) {
   const module = await import('pptxgenjs');
   const PptxGenJS = module.default || module;
 
@@ -344,41 +344,62 @@ export async function exportPptx(dataset, chartDataUrl) {
     });
   }
 
-  /* --- Slide 2: Visual grafik --- */
-  const visual = pptx.addSlide();
-  visual.background = { color: 'FFFFFF' };
-  visual.addText(`Grafik Perkembangan — ${dataset.kategori.nama}`, {
-    x: 0.5,
-    y: 0.32,
-    w: 12.3,
-    h: 0.5,
-    fontSize: 20,
-    bold: true,
-    color: '1B3FB0',
-  });
-
-  if (chartDataUrl) {
-    visual.addImage({
-      data: chartDataUrl,
-      x: 0.5,
-      y: 1.0,
-      w: 12.3,
-      h: 5.9,
-      sizing: { type: 'contain', w: 12.3, h: 5.9 },
-    });
-  } else {
-    visual.addText('Grafik tidak tersedia untuk diekspor.', {
+  /* --- Slide grafik: satu grafik = satu slide tersendiri --- */
+  if (charts.length === 0) {
+    const empty = pptx.addSlide();
+    empty.background = { color: 'FFFFFF' };
+    empty.addText('Grafik tidak tersedia untuk diekspor.', {
       x: 0.5,
       y: 3.4,
-      w: 12.3,
+      w: 12.33,
       h: 0.5,
       fontSize: 14,
       color: '64748B',
       align: 'center',
     });
+  } else {
+    charts.forEach((chart) => {
+      const slide = pptx.addSlide();
+      slide.background = { color: 'FFFFFF' };
+
+      slide.addText(chart.title, {
+        x: 0.5,
+        y: 0.32,
+        w: 12.33,
+        h: 0.6,
+        fontSize: 20,
+        bold: true,
+        color: '1B3FB0',
+      });
+      slide.addText(
+        `${dataset.kategori.nama} · Periode ${formatPeriode(dataset.periode)} · ${dataset.periode.triwulan}`,
+        { x: 0.5, y: 0.92, w: 12.33, h: 0.32, fontSize: 11, color: '64748B' }
+      );
+
+      if (chart.dataUrl) {
+        slide.addImage({
+          data: chart.dataUrl,
+          x: 0.6,
+          y: 1.35,
+          w: 12.13,
+          h: 5.75,
+          sizing: { type: 'contain', w: 12.13, h: 5.75 },
+        });
+      } else {
+        slide.addText('Grafik tidak tersedia untuk diekspor.', {
+          x: 0.5,
+          y: 3.6,
+          w: 12.33,
+          h: 0.5,
+          fontSize: 14,
+          color: '64748B',
+          align: 'center',
+        });
+      }
+    });
   }
 
-  /* --- Slide 3+: Tabel data (otomatis dipecah bila melebihi satu slide) --- */
+  /* --- Slide terakhir: Tabel data (otomatis dipecah bila melebihi satu slide) --- */
   const headerCells = dataset.columns.map((column) => ({
     text: column,
     options: {

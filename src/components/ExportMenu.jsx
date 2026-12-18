@@ -73,8 +73,21 @@ export default function ExportMenu({ dataset, chartRef, disabled = false }) {
       } else if (key === 'jpg') {
         await exportImage(chartRef?.current, dataset, 'jpeg');
       } else if (key === 'pptx') {
-        const chartDataUrl = await captureImage(chartRef?.current, { format: 'png' });
-        await exportPptx(dataset, chartDataUrl);
+        const container = chartRef?.current;
+        const charts = [];
+        if (container) {
+          /* Tangkap tiap kartu grafik satu per satu (bukan satu kontainer besar). */
+          const nodes = Array.from(container.querySelectorAll('.card.panel'));
+          for (let index = 0; index < nodes.length; index += 1) {
+            const node = nodes[index];
+            const title = node.querySelector('h3')?.textContent?.trim() || `Grafik ${index + 1}`;
+            /* Ambil area grafik saja (tanpa header) agar judul slide tidak ganda. */
+            const target = node.querySelector('.panel-body') || node;
+            const dataUrl = await captureImage(target, { format: 'png' });
+            charts.push({ title, dataUrl });
+          }
+        }
+        await exportPptx(dataset, charts);
       }
       setOpen(false);
     } catch (err) {

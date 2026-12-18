@@ -15,6 +15,7 @@ import backupRoutes from './routes/backup.js';
 import userRoutes from './routes/users.js';
 import preferenceRoutes from './routes/preferences.js';
 import panduanRoutes from './routes/panduan.js';
+import ringkasanRoutes from './routes/ringkasan.js';
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
@@ -115,7 +116,7 @@ app.use('/api/auth/login', loginLimiter);
 
 // ---------------------------------------------------------------------------
 // 5. Rute API
-//    Endpoint GET publik  : /api/kategori, /api/indikator/:slug
+//    Endpoint GET publik  : /api/kategori, /api/indikator/:slug, /api/panduan, /api/ringkasan
 //    Endpoint terproteksi : verifyToken dipasang di masing-masing router
 //    (login, PUT/POST/DELETE, /api/backup).
 // ---------------------------------------------------------------------------
@@ -132,6 +133,7 @@ app.use('/api', backupRoutes);
 app.use('/api', userRoutes);
 app.use('/api', preferenceRoutes);
 app.use('/api', panduanRoutes);
+app.use('/api', ringkasanRoutes);
 
 // ---------------------------------------------------------------------------
 // 6. Handler 404 & error terpusat

@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Activity,
   Award,
-  BarChart3,
   Briefcase,
   CalendarRange,
   ChevronDown,
@@ -12,7 +10,6 @@ import {
   HeartHandshake,
   Info,
   Link2,
-  Lock,
   PieChart,
   Search,
   TrendingUp,
@@ -20,7 +17,7 @@ import {
 } from 'lucide-react';
 
 import api, { getErrorMessage } from '../api/axios.js';
-import ThemeToggle from '../components/ThemeToggle.jsx';
+import PublicHeader, { PublicFooter } from '../components/PublicHeader.jsx';
 import './public.css';
 
 const ICONS = {
@@ -124,30 +121,7 @@ export default function PanduanIndikator() {
 
   return (
     <div className="public-shell">
-      <header className="public-header">
-        <div className="public-header-inner">
-          <div className="public-brand">
-            <span className="public-brand-mark">
-              <BarChart3 size={22} />
-            </span>
-            <div>
-              <h1>Panduan Indikator</h1>
-              <p className="muted">Dashboard Indikator Pembangunan Daerah</p>
-            </div>
-          </div>
-          <div className="public-header-actions">
-            <ThemeToggle />
-            <Link className="btn btn-ghost" to="/">
-              <BarChart3 size={16} />
-              Dashboard
-            </Link>
-            <Link className="btn btn-ghost" to="/login">
-              <Lock size={16} />
-              Login Admin
-            </Link>
-          </div>
-        </div>
-      </header>
+      <PublicHeader />
 
       <main className="public-main">
         <section className="section-head">
@@ -275,10 +249,7 @@ export default function PanduanIndikator() {
         )}
       </main>
 
-      <footer className="public-footer">
-        <span>© {new Date().getFullYear()} Dashboard Indikator Pembangunan</span>
-        <span className="muted">Panduan indikator dikelola melalui panel admin</span>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

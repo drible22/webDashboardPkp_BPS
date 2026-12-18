@@ -407,7 +407,7 @@
   z-index: 30;
   min-width: 260px;
   max-width: 280px;
-  text-align: left;
+  text-align: center;
   background: var(--matrix-head-bg) !important;
   border-right: 2px solid var(--border);
   box-shadow: 6px 0 8px -6px rgba(2, 6, 23, 0.28);
